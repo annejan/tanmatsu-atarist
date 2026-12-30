@@ -62,7 +62,8 @@ bool badge_screen(void) {
 uint16_t* plat_picture(void) {
     for (;; vTaskDelay(1)) {
         for (int i = 0; i < 3; i++) {
-            if (!tpk_display_picture_busy(offered[i])) return pictures[i];
+            // (one that was never offered is free: the kit calls NULL busy while nothing waits)
+            if (offered[i] == NULL || !tpk_display_picture_busy(offered[i])) return pictures[i];
         }
     }
 }
