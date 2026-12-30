@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-2.0-or-later
-// (From tanmatsu-outlaws.)
+// SPDX-License-Identifier: MIT
+// (By way of tanmatsu-outlaws and tanmatsu-blakestone.)
 //
 // The app's entry point, ahead of ESP-IDF's call_start_cpu0.
 //
@@ -25,14 +25,14 @@
 
 extern void call_start_cpu0(void);
 
-void IRAM_ATTR __attribute__((noreturn)) bs_call_start_cpu0(void) {
+void IRAM_ATTR __attribute__((noreturn)) ast_call_start_cpu0(void) {
     Cache_Invalidate_Addr(CACHE_MAP_MASK, SOC_IROM_LOW, FLASH_WINDOW);
     // The first mark of the start (start.h). What a start that hung left stays
-    // for bs_start_begin().
-    if (bs_start.magic != BS_START_MAGIC || bs_start.hung != BS_START_HUNG) {
-        bs_start.magic = BS_START_MAGIC;
-        bs_start.step  = BS_STEP_ENTRY;
-        bs_start.hung  = 0;
+    // for ast_start_begin().
+    if (ast_start.magic != AST_START_MAGIC || ast_start.hung != AST_START_HUNG) {
+        ast_start.magic = AST_START_MAGIC;
+        ast_start.step  = AST_STEP_ENTRY;
+        ast_start.hung  = 0;
     }
     call_start_cpu0();
     __builtin_unreachable();

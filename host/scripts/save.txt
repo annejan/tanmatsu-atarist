@@ -1,0 +1,42 @@
+# The desktop makes a folder on disk A, then the machine starts again from the
+# work copy, then with the original disks: with the USB mouse
+500 key down
++100 key enter
+9000 mouse -125 -70
++100 button l down
++60 button l up
++100 button l down
++60 button l up
++4000 shot s1
++100 mouse 50 -30
++300 shot s2
++100 mouse 10 37
++200 button l down
++60 button l up
++800 key m
++100 key i
++100 key n
++100 key e
++200 shot s3
++0 key enter
++5000 shot s4
++0 say saved
+# Options, Original disks, yes
++0 power
++300 key up
++100 key up
++100 key up
++100 key enter
++200 key up
++100 key up
++100 key enter
++800 shot s5
++100 key down
++100 key enter
++9000 mouse -125 -70
++100 button l down
++60 button l up
++100 button l down
++60 button l up
++4000 shot s6
++10 end

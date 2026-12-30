@@ -107,6 +107,10 @@ int machine_pick_tos(int machine, const tos_t* list, int count, const char* want
     return best;
 }
 
+bool machine_can_all(const tos_t* list, int count) {
+    return machine_pick_tos(MACHINE_1040, list, count, "") >= 0 && machine_pick_tos(MACHINE_STE, list, count, "") >= 0;
+}
+
 // ---- Starting -----------------------------------------------------------------
 
 const char* machine_start(int machine, bool mono, const tos_t* tos) {

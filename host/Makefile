@@ -27,7 +27,7 @@ SAN     ?=
 CFLAGS  := -O2 -g -MMD -ffunction-sections -fdata-sections $(SAN)
 WARN    := -Wall -Wextra -Werror
 
-APP     := app.c control.c disks.c machine.c padmouse.c safefile.c settings.c stmenu.c zip.c
+APP     := app.c control.c disks.c machine.c padmouse.c safefile.c script.c settings.c stmenu.c zip.c
 MENU    := tpk_menu.c tpk_menu_draw.c tpk_menu_font.c
 ENG     := $(filter-out tt%.c falcon%.c,$(notdir $(wildcard $(ST)/*.c)))
 OBJ     := $(APP:%.c=$(BUILD)/app/%.o) $(MENU:%.c=$(BUILD)/menu/%.o) $(ENG:%.c=$(BUILD)/st/%.o) $(BUILD)/host.o \

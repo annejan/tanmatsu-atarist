@@ -2,37 +2,39 @@
 # SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 # SPDX-License-Identifier: MIT
 #
-# Draws the app's icons: a black game pad with a round direction disc on the
-# left and three buttons in a rising row on the right.
-# Run from the repository root: tools/mkicon.py
+# Draws the app's icons: a grey computer with its slanted function keys under
+# a monitor with a green desktop.
+# Run from the repository root: python3 tools/mkicon.py
 from PIL import Image, ImageDraw
 
 
-def icon(size, scale=8):
+def icon(size, scale=16):
     n = size * scale
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    body = (0x18, 0x18, 0x20, 255)
-    edge = (0x58, 0x58, 0x68, 255)
-    w = max(1, n // 40)
-    # the pad: two round grips and a bar between them
-    d.ellipse([n * 0.02, n * 0.22, n * 0.52, n * 0.78], fill=body, outline=edge, width=w)
-    d.ellipse([n * 0.48, n * 0.22, n * 0.98, n * 0.78], fill=body, outline=edge, width=w)
-    d.rectangle([n * 0.27, n * 0.24, n * 0.73, n * 0.70], fill=body)
-    d.line([n * 0.27, n * 0.24, n * 0.73, n * 0.24], fill=edge, width=w)
-    d.line([n * 0.30, n * 0.70, n * 0.70, n * 0.70], fill=edge, width=w)
-    # the direction disc with its cross
-    cx, cy, r = n * 0.27, n * 0.50, n * 0.15
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(0x48, 0x48, 0x54, 255))
-    a, b = n * 0.11, n * 0.035
-    d.rectangle([cx - a, cy - b, cx + a, cy + b], fill=(0xB0, 0xB0, 0xBC, 255))
-    d.rectangle([cx - b, cy - a, cx + b, cy + a], fill=(0xB0, 0xB0, 0xBC, 255))
-    # three buttons, each a little higher than the one before
-    for i in range(3):
-        x, y, r = n * (0.58 + 0.125 * i), n * (0.58 - 0.07 * i), n * 0.055
-        d.ellipse([x - r, y - r, x + r, y + r], fill=(0xE8, 0x40, 0x30, 255))
-    # the start button
-    d.rounded_rectangle([n * 0.44, n * 0.36, n * 0.56, n * 0.41], radius=n * 0.02, fill=(0x30, 0x80, 0xE0, 255))
+
+    def box(x0, y0, x1, y1, fill, r=0.0):
+        d.rounded_rectangle([n * x0, n * y0, n * x1, n * y1], radius=n * r, fill=fill)
+
+    # the monitor: its case, its glass, the desktop with a menu bar and a window
+    box(0.16, 0.03, 0.84, 0.60, (0xB4, 0xB2, 0xA8, 255), 0.04)
+    box(0.21, 0.08, 0.79, 0.54, (0x18, 0x18, 0x1C, 255), 0.03)
+    box(0.24, 0.11, 0.76, 0.51, (0x20, 0xC0, 0x30, 255))
+    box(0.24, 0.11, 0.76, 0.17, (0xFF, 0xFF, 0xFF, 255))
+    box(0.42, 0.24, 0.70, 0.45, (0x18, 0x18, 0x1C, 255))
+    box(0.44, 0.29, 0.68, 0.43, (0xFF, 0xFF, 0xFF, 255))
+    # the computer: the case, darker at the front, with a dark field of keys
+    d.polygon([(n * 0.10, n * 0.64), (n * 0.90, n * 0.64), (n * 0.98, n * 0.93), (n * 0.02, n * 0.93)],
+              fill=(0xC4, 0xC2, 0xB8, 255))
+    d.polygon([(n * 0.02, n * 0.93), (n * 0.98, n * 0.93), (n * 0.97, n * 0.97), (n * 0.03, n * 0.97)],
+              fill=(0x88, 0x86, 0x7E, 255))
+    d.polygon([(n * 0.13, n * 0.76), (n * 0.87, n * 0.76), (n * 0.91, n * 0.90), (n * 0.09, n * 0.90)],
+              fill=(0x58, 0x58, 0x54, 255))
+    # ten slanted function keys
+    for i in range(10):
+        x = 0.14 + 0.073 * i
+        d.polygon([(n * (x + 0.012), n * 0.67), (n * (x + 0.062), n * 0.67), (n * (x + 0.050), n * 0.725),
+                   (n * x, n * 0.725)], fill=(0x40, 0x68, 0xC8, 255))
     return img.resize((size, size), Image.LANCZOS)
 
 

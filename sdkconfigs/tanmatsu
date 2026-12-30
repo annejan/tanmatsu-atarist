@@ -53,10 +53,25 @@ CONFIG_FATFS_MAX_LFN=255
 CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
 CONFIG_FREERTOS_USE_TRACE_FACILITY=y
 
-# PicoDrive: the core's static tables go to PSRAM (components/picodrive/linker.lf),
-# small allocations stay out of internal RAM, and the sound runs at 32 kHz
-# (the YM2612 core costs by the sample).
+# The ST's memory and the 68000's tables go to PSRAM, small allocations stay
+# in internal RAM. 1 ms ticks: the ST waits a few milliseconds each frame.
 CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY=y
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=512
+CONFIG_FREERTOS_HZ=1000
 CONFIG_TPK_AUDIO_SAMPLE_RATE=32000
+CONFIG_TPK_AUDIO_BLOCK_FRAMES=256
+CONFIG_TPK_AUDIO_RING_HIGH=1600
+CONFIG_TPK_AUDIO_RING_LOW=700
+# main/badge.c gives the menu its input.
+CONFIG_TPK_MENU_BADGE=n
+CONFIG_ESP_HOSTED_ENABLE_BT_NIMBLE=n
+
+# The 68000 as esp32ste sets it for an ST (its sdkconfig.defaults).
+CONFIG_M68K_68000=y
+CONFIG_M68K_PREFETCH=y
+CONFIG_M68K_BUS_SLOTS=y
+CONFIG_M68K_FAULT_ADDRESS=y
+CONFIG_M68K_DIVIDE_TIMING=y
+# No debugger over the network.
+CONFIG_EMUDBG=n

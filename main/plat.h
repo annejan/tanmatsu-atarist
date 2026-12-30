@@ -18,6 +18,10 @@
 // The card's folder: "/sd"
 const char* plat_card(void);
 
+// The folders where the launcher keeps the files that came with the app, NULL
+// after the last one
+const char* plat_app_folder(int index);
+
 // A picture to draw the ST's screen into, that the panel does not hold now
 uint16_t* plat_picture(void);
 // Puts the top left w x h pixels of `from` on the panel, scaled. aspect: a

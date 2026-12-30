@@ -1,0 +1,367 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: MIT
+//
+// See badge.h. After tanmatsu-picodrive's main.c, and the port kit's
+// tpk_menu_badge.c for the input.
+//
+// Core 0 has the ST (the main task); core 1 has the picture (tpk_display),
+// the sound (the task below and tpk_audio's) and USB.
+
+#include "badge.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "app.h"
+#include "badge_hid_host.h"
+#include "bsp/audio.h"
+#include "bsp/device.h"
+#include "bsp/input.h"
+#include "bsp/power.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+#include "freertos/timers.h"
+#include "plat.h"
+#include "script.h"
+#include "st.h"
+#include "tpk_audio.h"
+#include "tpk_audio_ring.h"
+#include "tpk_crashlog.h"
+#include "tpk_display.h"
+#include "tpk_heartbeat.h"
+#include "tpk_menu.h"
+#include "tpk_menu_port.h"
+#include "tpk_sdlog.h"
+
+static const char TAG[] = "atarist";
+
+static QueueHandle_t input_queue;
+
+// ---- The picture ------------------------------------------------------------------
+
+static uint16_t* pictures[3];
+static uint16_t* pages[2];
+
+bool badge_screen(void) {
+    for (int i = 0; i < 3; i++) pictures[i] = tpk_display_alloc_buffer(PLAT_PIC_W, PLAT_PIC_H);
+    for (int i = 0; i < 2; i++) pages[i] = tpk_display_alloc_buffer(TPK_MENU_W, TPK_MENU_H);
+    if (pictures[0] == NULL || pictures[1] == NULL || pictures[2] == NULL || pages[0] == NULL || pages[1] == NULL ||
+        tpk_display_init(TPK_MENU_W, TPK_MENU_H) != ESP_OK) {
+        return false;
+    }
+    tpk_display_present_async_sized(pages[0], TPK_MENU_W, TPK_MENU_H, TPK_MENU_W);  // black, not the launcher's page
+    return true;
+}
+
+// The panel may hold the part of a picture that begins further on
+static bool busy(const uint16_t* picture) {
+    for (int i = 0; i < 32; i++) {
+        if (tpk_display_picture_busy(picture + i)) return true;
+    }
+    return false;
+}
+
+uint16_t* plat_picture(void) {
+    for (;; vTaskDelay(1)) {
+        for (int i = 0; i < 3; i++) {
+            if (!busy(pictures[i])) return pictures[i];
+        }
+    }
+}
+
+void plat_show(const uint16_t* from, int w, int h, float aspect, float max_scale) {
+    tpk_display_set_pixel_aspect(aspect);
+    tpk_display_set_max_scale(max_scale);
+    tpk_display_present_async_sized(from, (size_t)w, (size_t)h, PLAT_PIC_W);
+}
+
+uint16_t* plat_page(void) {
+    for (;; vTaskDelay(1)) {
+        for (int i = 0; i < 2; i++) {
+            if (!tpk_display_picture_busy(pages[i])) return pages[i];
+        }
+    }
+}
+
+void plat_page_show(const uint16_t* page) {
+    plat_show(page, TPK_MENU_W, TPK_MENU_H, 1.0f, 0);
+}
+
+// ---- The sound --------------------------------------------------------------------
+
+// The ST's sound chips run in a task of their own, behind the machine, at
+// ST_AUDIO_HZ (25033 Hz). This task brings it to the codec's rate and is the
+// only one that writes the ring; the ring's high mark holds it back, and the
+// machine waits for it (plat_frame()): the codec keeps the time.
+#define CHUNK 256
+
+static struct {
+    TaskHandle_t  task;
+    volatile bool on, running;
+    uint32_t      step;  // ST frames for a codec frame, 16.16
+} sound;
+
+static void sound_task(void* arg) {
+    (void)arg;
+    static int16_t in[2 * (CHUNK + 1)];  // the first frame is the last of the chunk before
+    static int16_t out[2 * 2 * CHUNK];
+    uint32_t       at = 0;
+    for (;;) {
+        if (!sound.on) {
+            sound.running = false;
+            // From the last sample to silence without a step
+            const int l = in[0], r = in[1];
+            for (int i = 0; i < CHUNK; i++) {
+                out[2 * i]     = (int16_t)(l * (CHUNK - 1 - i) / CHUNK);
+                out[2 * i + 1] = (int16_t)(r * (CHUNK - 1 - i) / CHUNK);
+            }
+            in[0] = in[1] = 0;
+            tpk_audio_ring_write(out, CHUNK);
+            continue;
+        }
+        sound.running = true;
+        const int n   = st_audio_render(in + 2, CHUNK);
+        if (n <= 0) {
+            vTaskDelay(1);
+            continue;
+        }
+        const uint32_t end   = (uint32_t)n << 16;
+        uint32_t       count = 0;
+        for (; at < end; at += sound.step) {
+            const int16_t* p    = in + 2 * (at >> 16);
+            const int32_t  part = (int32_t)(at & 0xFFFF);
+            out[2 * count]      = (int16_t)(p[0] + (((int32_t)p[2] - p[0]) * (part >> 1) >> 15));
+            out[2 * count + 1]  = (int16_t)(p[1] + (((int32_t)p[3] - p[1]) * (part >> 1) >> 15));
+            if (++count == 2 * CHUNK) {
+                tpk_audio_ring_write(out, count);
+                count = 0;
+            }
+        }
+        at    -= end;
+        in[0]  = in[2 * n];
+        in[1]  = in[2 * n + 1];
+        if (count > 0) tpk_audio_ring_write(out, count);
+    }
+}
+
+void plat_volume(int percent) {
+    tpk_audio_set_volume(percent);
+}
+
+bool plat_late(void) {
+    return tpk_audio_ring_low();
+}
+
+// ---- Time -------------------------------------------------------------------------
+
+// For the heartbeat's line: how long the ST and its picture took, without the
+// waits
+static struct {
+    int64_t  from;
+    uint32_t frames, drawn, us, longest;
+} work;
+
+void plat_sound(bool on) {
+    sound.on = on;
+    if (!on) {
+        while (sound.running) vTaskDelay(1);
+    }
+    work.from = 0;
+}
+
+void plat_frame(int hz, bool drawn) {
+    const int64_t now = esp_timer_get_time();
+    if (work.from != 0) {
+        const uint32_t us  = (uint32_t)(now - work.from);
+        work.us           += us;
+        if (us > work.longest) work.longest = us;
+        work.frames++;
+        if (drawn) work.drawn++;
+    }
+    // One frame and a half ahead of the sound task, no more
+    const int ahead = ST_AUDIO_HZ * 3 / (2 * hz);
+    while (st_audio_pending() > ahead) {
+        vTaskDelay(1);
+        if (esp_timer_get_time() - now > 200000) break;  // (the codec stands still: go on without it)
+    }
+    tpk_crashlog_progress();
+    tpk_heartbeat_frame();
+    work.from = esp_timer_get_time();
+}
+
+static void beat(char* text, size_t size) {
+    static uint32_t frames, drawn, us, underruns;
+    uint32_t        under, consumed;
+    tpk_audio_ring_stats(&under, &consumed);
+    tpk_display_stats_t shown;
+    tpk_display_get_stats(&shown);
+    const uint32_t n = work.frames - frames;
+    snprintf(text, size, "ST %u frames, %u drawn, %u us each, longest %u us; sound ring %u, ran dry %u; pictures %u",
+             (unsigned)n, (unsigned)(work.drawn - drawn), n > 0 ? (unsigned)((work.us - us) / n) : 0,
+             (unsigned)work.longest, (unsigned)tpk_audio_ring_level(), (unsigned)(under - underruns),
+             (unsigned)shown.presented);
+    frames       = work.frames;
+    drawn        = work.drawn;
+    us           = work.us;
+    underruns    = under;
+    work.longest = 0;
+}
+
+// ---- Input ------------------------------------------------------------------------
+
+uint32_t tpk_menu_port_ms(void) {
+    return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+#ifdef AST_TEST
+static uint32_t script_from;
+static void     script_go(void) {
+    if (script_running()) script_due(tpk_menu_port_ms() - script_from);
+}
+#endif
+
+bool tpk_menu_port_event(bsp_input_event_t* event) {
+#ifdef AST_TEST
+    script_go();
+    if (script_event(event)) return true;
+#endif
+    return input_queue != NULL && xQueueReceive(input_queue, event, 0) == pdTRUE;
+}
+
+void tpk_menu_port_usb(tpk_menu_usb_t* usb) {
+    // badge_hid counts how far the mouse went since the start; here it is how
+    // far since the call before
+    static int        x, y, scroll;
+    badge_hid_state_t state;
+    badge_hid_take_state(&state, true, true);
+    memset(usb, 0, sizeof(*usb));
+    usb->pad    = state.gamepad_seen;
+    usb->report = state.gamepad;
+    if (state.mouse_seen) {
+        usb->dx      = state.mouse_x - x;
+        usb->dy      = state.mouse_y - y;
+        usb->wheel   = state.mouse_scroll - scroll;
+        usb->buttons = state.mouse.buttons.val & 3;
+        usb->pressed = state.mouse_pressed & 3;
+    }
+    x      = state.mouse_x;
+    y      = state.mouse_y;
+    scroll = state.mouse_scroll;
+#ifdef AST_TEST
+    script_usb(usb);
+#endif
+}
+
+void tpk_menu_port_wait(void) {
+    vTaskDelay(pdMS_TO_TICKS(10));
+    tpk_crashlog_progress();  // (the menu waits for the player: no stall)
+}
+
+// The BSP reads the keyboard in a task without priority: beside an emulator
+// it would not run and no key would arrive. The volume-down key comes by way
+// of the timer task. Both go above the ST, the picture and the sound.
+static void raise_key_tasks(void) {
+    char name[configMAX_TASK_NAME_LEN];  // FreeRTOS cuts the name to this
+    strlcpy(name, "Tanmatsu coprocessor interrupt task", sizeof(name));
+    const TaskHandle_t reader = xTaskGetHandle(name);
+    if (reader != NULL) vTaskPrioritySet(reader, 7);
+    ESP_LOGI(TAG, "Keyboard task: %s", reader != NULL ? "raised" : "NOT FOUND");
+    vTaskPrioritySet(xTimerGetTimerDaemonTaskHandle(), 7);
+}
+
+// ---- The rest ---------------------------------------------------------------------
+
+const char* plat_card(void) {
+    return BADGE_CARD;
+}
+
+const char* plat_app_folder(int index) {
+    static const char* const folders[] = {BADGE_CARD "/apps/com.annejan.atarist", "/int/apps/com.annejan.atarist"};
+    return index < 2 ? folders[index] : NULL;
+}
+
+void plat_log(const char* format, ...) {
+    char    line[200];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(line, sizeof(line), format, args);
+    va_end(args);
+    ESP_LOGI(TAG, "%s", line);
+}
+
+bool badge_start(void) {
+    bsp_input_get_queue(&input_queue);
+    raise_key_tasks();
+    if (tpk_audio_ring_start() != ESP_OK) return false;
+    const uint32_t rate = tpk_audio_ring_measure_rate();
+    sound.step          = (uint32_t)(((uint64_t)ST_AUDIO_HZ << 16) / rate);
+    ESP_LOGI(TAG, "Sound at %u Hz", (unsigned)rate);
+    if (xTaskCreatePinnedToCore(sound_task, "st-sound", 4096, NULL, 6, &sound.task, 1) != pdPASS) return false;
+
+    tpk_heartbeat_watch_stack(xTaskGetCurrentTaskHandle());
+    tpk_heartbeat_watch_stack(sound.task);
+    tpk_heartbeat_set_extra(beat);
+#ifndef AST_RELEASE
+    tpk_heartbeat_start(5);
+#endif
+
+    if (bsp_power_set_usb_host_boost_enabled(true) == ESP_OK && badge_hid_init(input_queue) != ESP_OK) {
+        ESP_LOGW(TAG, "No USB host");
+        bsp_power_set_usb_host_boost_enabled(false);
+    }
+#ifdef AST_TEST
+    // Read once: the start after the test is a player's
+    if (script_load(BADGE_FOLDER "/autorun.txt")) {
+        remove(BADGE_FOLDER "/autorun.txt");
+        tpk_heartbeat_record(BADGE_FOLDER "/record.txt");
+        ESP_LOGI(TAG, "A test runs");
+    }
+    script_from = tpk_menu_port_ms();
+#endif
+    ESP_LOGI(TAG, "Free: PSRAM %u, internal %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+    return true;
+}
+
+void plat_leave(void) {
+    tpk_crashlog_pause(true);
+    ESP_LOGI(TAG, "Leaving");
+    tpk_heartbeat_quit();
+    tpk_sdlog_flush();
+    tpk_audio_stop();
+    if (!tpk_display_present_wait_ms(500)) ESP_LOGW(TAG, "The last picture did not finish in 500 ms");
+    // With a device in, badge_hid_deinit() refuses and the power stays on: the
+    // restart takes it down
+    if (badge_hid_deinit() == ESP_OK) bsp_power_set_usb_host_boost_enabled(false);
+    tpk_sdlog_flush();
+    tpk_sdlog_stop();
+    bsp_device_restart_to_launcher();
+    for (;;) vTaskDelay(portMAX_DELAY);
+}
+
+#ifdef AST_TEST
+void script_shot(const char* name) {
+    char path[120];
+    snprintf(path, sizeof(path), BADGE_FOLDER "/%s.shot", name);
+    const esp_err_t err = tpk_display_dump(path, false);
+    tpk_heartbeat_note("shot %s: %s", name, esp_err_to_name(err));
+    work.from = 0;  // (the write is no work of the ST)
+}
+
+void script_log(const char* line) {
+    ESP_LOGI(TAG, "%s", line);
+    tpk_heartbeat_note("%s", line);
+    tpk_sdlog_flush();
+}
+
+void script_end(bool passed) {
+    script_log(passed ? "The test has ended" : "The test FAILED");
+    plat_sound(false);
+    plat_leave();
+}
+#endif

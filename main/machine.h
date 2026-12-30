@@ -28,6 +28,8 @@ typedef struct {
 // Looks into a folder for images (by what is in them, whatever their name),
 // and adds them to the list. Returns the new count.
 int  machine_find_tos(const char* folder, tos_t* list, int count);
+// Whether there is one for an ST and one for an STE
+bool machine_can_all(const tos_t* list, int count);
 // Whether this machine can start with it
 bool machine_takes(int machine, const tos_t* tos);
 // The file name of an image: how the settings remember it

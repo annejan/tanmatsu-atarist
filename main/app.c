@@ -21,9 +21,7 @@
 #include "tpk_menu.h"
 #include "tpk_menu_port.h"
 
-#ifndef APP_FOLDER
 #define APP_FOLDER "atarist"  // on the card
-#endif
 
 static settings_t      all;
 static game_settings_t own;
@@ -326,8 +324,10 @@ static void find_tos(void) {
     char folder[160];
     snprintf(folder, sizeof(folder), "%s/" APP_FOLDER, plat_card());
     tos_count = machine_find_tos(folder, tos, 0);
-    // A free TOS that comes with the app would be looked for here, after the
-    // player's own: machine_find_tos(<the app's folder>, tos, tos_count).
+    // A free TOS that comes with the app, when the player has none of their own
+    for (int i = 0; plat_app_folder(i) != NULL; i++) {
+        if (!machine_can_all(tos, tos_count)) tos_count = machine_find_tos(plat_app_folder(i), tos, tos_count);
+    }
     plat_log("%d TOS images", tos_count);
     for (int i = 0; i < tos_count; i++) plat_log("TOS %s: %s", tos[i].label, tos[i].path);
 }
