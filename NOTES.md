@@ -236,7 +236,12 @@ milliseconds. That is still to do. The owner plays by hand first.
 | release (`RELEASE=1`), 2026-12-30 | 1,461,136 bytes | 23 | 334e961, never on a badge |
 | test (`TEST=1`), 2026-12-30 | 1,475,376 bytes | 23 | 334e961, three runs on the badge |
 
-`frame/` was split off after these two builds; the badge has not run that.
+`frame/` was split off after these two builds. Builds with it:
+
+| Build | Size | State |
+|---|---|---|
+| test, 2026-12-30 | 1,476,144 bytes | 1d13c9b, on the badge: menu, list of files and the start of a game work |
+| release, 2026-12-30 | 1,461,856 bytes | e11447b (the same app code), never on a badge |
 
 Both pass `tools/check-page-tail.py` and `tools/check-softfloat.sh`. Of the
 size, the 68000's instructions are 886 KB. Internal RAM: 123 KB of code (41 KB of it
