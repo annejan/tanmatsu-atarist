@@ -3,7 +3,7 @@
 #
 # The app on the PC: main/'s own files, the engine and the port kit's menu.
 #   make -j2                 build/atarist-host and build/test_disks
-#   make test                the tests of the zip reader and the disks
+#   make test                the tests of the zip reader, the disks and the badge's picture code
 #   make run CARD=<folder> SCRIPT=scripts/x.txt SHOTS=<folder>
 # The BSP's and hid-host's headers come from a badge build's
 # managed_components (run "make build DEVICE=tanmatsu" once), or MANAGED=.
@@ -75,7 +75,14 @@ $(BUILD)/chips/%.o: $(EMU)/am7990/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -w $(ENG_INC) -c $< -o $@
 
-test: $(BUILD)/test_disks
+# frame/badge.c itself, in front of a display that checks the pictures
+BADGE_INC := -I$(FRAME)/test_stubs $(INC) $(foreach c,audio audio_ring crashlog display heartbeat sdlog,-I$(KIT)/tpk_$(c)/include)
+$(BUILD)/test_badge: $(FRAME)/test_badge.c $(FRAME)/badge.c $(wildcard $(FRAME)/test_stubs/*.h $(FRAME)/test_stubs/*/*.h)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(WARN) $(BADGE_INC) $< -Wl,--gc-sections -o $@
+
+test: $(BUILD)/test_disks $(BUILD)/test_badge
+	$(BUILD)/test_badge
 	python3 -I $(FRAME)/test_disks.py $(BUILD)/test_disks
 
 run: $(BUILD)/atarist-host
