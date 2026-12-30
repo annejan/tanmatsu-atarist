@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { ROW_BACK, ROW_DRIVE_1, ROW_DRIVE_2, ROW_KEY, ROW_OPTIONS, ROW_OTHER, ROW_WITHOUT, ROW_LEAVE };
+enum { ROW_BACK, ROW_DRIVE_1, ROW_DRIVE_2, ROW_KEY, ROW_OPTIONS, ROW_OTHER, ROW_WITHOUT, ROW_LEAVE, ROW_APP };
 
 tpk_row_t* gamemenu_add(gamemenu_page_t* p, int id, const char* label) {
     tpk_row_t* row = &p->rows[p->count];
@@ -26,7 +26,9 @@ tpk_row_t* gamemenu_add_value(gamemenu_page_t* p, int id, const char* label, con
 }
 
 const char* gamemenu_title(const gamemenu_t* m) {
-    return m->running && m->drives->set.count > 0 ? m->drives->set.title : m->title;
+    if (!m->running) return m->title;
+    if (m->drives == NULL) return m->name != NULL ? m->name : m->title;
+    return m->drives->set.count > 0 ? m->drives->set.title : m->title;
 }
 
 static gamemenu_did_t ask(const gamemenu_t* m, const char* head, const char* text, const char* yes,
@@ -41,8 +43,10 @@ static gamemenu_did_t ask(const gamemenu_t* m, const char* head, const char* tex
 gamemenu_did_t gamemenu_ask_restart(const gamemenu_t* m, const char* what) {
     char head[48];
     snprintf(head, sizeof(head), "Restart %s?", what);
-    return ask(m, head, "As its power switch does.\nWhat was not saved on a disk is lost.", "Restart",
-               GAMEMENU_RESTART);
+    return ask(m, head,
+               m->drives == NULL ? "As its power switch does."
+                                 : "As its power switch does.\nWhat was not saved on a disk is lost.",
+               "Restart", GAMEMENU_RESTART);
 }
 
 gamemenu_did_t gamemenu_ask_forget(const gamemenu_t* m, const char* what) {
@@ -77,18 +81,9 @@ static const char* drive_value(const drives_t* d, int drive, char* text, size_t 
     return text;
 }
 
-static void menu_page(const gamemenu_t* m, gamemenu_page_t* p, char values[2][40]) {
-    const drives_t* d = m->drives;
-    p->count          = 0;
-    if (!m->running) {
-        gamemenu_add(p, ROW_BACK, "Back to the list");
-        gamemenu_add(p, ROW_WITHOUT, m->without)->help = m->no_files;
-        gamemenu_add(p, ROW_OPTIONS, "Options");
-        gamemenu_add(p, ROW_LEAVE, "Leave");
-        return;
-    }
-    gamemenu_add(p, ROW_BACK, m->back);
-    tpk_row_t* first = gamemenu_add_value(
+static void drive_rows(const gamemenu_t* m, gamemenu_page_t* p, char values[2][40]) {
+    const drives_t* d     = m->drives;
+    tpk_row_t*      first = gamemenu_add_value(
         p, ROW_DRIVE_1, m->row[0], drive_value(d, 0, values[0], sizeof(values[0])),
         d->set.count > 1 ? "Left, Right: the next disk    Enter: another file" : "Enter: another file");
     first->change = d->set.count > 1;
@@ -97,7 +92,22 @@ static void menu_page(const gamemenu_t* m, gamemenu_page_t* p, char values[2][40
         gamemenu_add_value(p, ROW_DRIVE_2, m->row[1], drive_value(d, 1, values[1], sizeof(values[1])), NULL)->quiet =
             d->in[1] < 0;
     }
-    gamemenu_add(p, ROW_KEY, "Press a key");
+}
+
+static void menu_page(const gamemenu_t* m, gamemenu_page_t* p, char values[2][40]) {
+    p->count = 0;
+    if (!m->running) {
+        tpk_row_t* note = gamemenu_add(p, ROW_BACK, "Back to the list");
+        if (m->without != NULL) note = gamemenu_add(p, ROW_WITHOUT, m->without);
+        note->help = m->no_files;
+        gamemenu_add(p, ROW_OPTIONS, "Options");
+        gamemenu_add(p, ROW_LEAVE, "Leave");
+        return;
+    }
+    gamemenu_add(p, ROW_BACK, m->back);
+    for (int i = 0; i < m->app_row_count; i++) gamemenu_add(p, ROW_APP + i, m->app_rows[i]);
+    if (m->drives != NULL) drive_rows(m, p, values);
+    if (m->key_count > 0) gamemenu_add(p, ROW_KEY, "Press a key");
     gamemenu_add(p, ROW_OPTIONS, "Options");
     gamemenu_add(p, ROW_OTHER, "Other game");
     gamemenu_add(p, ROW_LEAVE, "Leave");
@@ -120,7 +130,8 @@ static const char* turn_disk(drives_t* d, int drive, int step) {
 
 gamemenu_did_t gamemenu_run(gamemenu_t* m) {
     drives_t* d   = m->drives;
-    int       row = !m->running && m->no_files != NULL ? 1 : 0, option_row = 0;  // (1: "Start without a disk")
+    // (1: "Start without a disk")
+    int       row = !m->running && m->no_files != NULL && m->without != NULL ? 1 : 0, option_row = 0;
     for (;;) {
         gamemenu_page_t p;
         char            values[2][40];
@@ -135,6 +146,11 @@ gamemenu_did_t gamemenu_run(gamemenu_t* m) {
             continue;
         }
         if (did != TPK_CHOOSE) continue;
+        if (id >= ROW_APP) {
+            const gamemenu_did_t went = m->app_row(id - ROW_APP);
+            if (went != GAMEMENU_STAY) return went;
+            continue;
+        }
         switch (id) {
             case ROW_BACK: return GAMEMENU_BACK;
             case ROW_LEAVE: return GAMEMENU_LEAVE;

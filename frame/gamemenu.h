@@ -1,14 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 // SPDX-License-Identifier: MIT
 //
-// The menu that every home computer here has. The pages, the look and the
-// input are the port kit's (tpk_menu); the page "Options" and the work are
-// the app's. After tanmatsu-picodrive's gamemenu.h.
+// The menu that every home computer and console here has. The pages, the look
+// and the input are the port kit's (tpk_menu); the page "Options" and the work
+// are the app's. After tanmatsu-picodrive's gamemenu.h.
 //
 // The menu:     Back to the ST, Disk A, Disk B, Press a key, Options, Other
 //               game, Leave.
 // At the start: the list of files, and behind it Back to the list, Start
 //               without a disk, Options, Leave.
+//
+// A console has cartridges in place of disks: drives is NULL, and the rows of
+// the drives are not there. It can have rows of its own in their place, and
+// its machine may not start without a file.
 #pragma once
 
 #include <stdbool.h>
@@ -26,6 +30,7 @@ typedef enum {
     GAMEMENU_FORGET,   // the same, with the disks as they were
     GAMEMENU_KEY,      // press `key` for the player
     GAMEMENU_LEAVE,    // to the launcher
+    GAMEMENU_APP,      // from here on: the app's own, from its rows or its page "Options"
 } gamemenu_did_t;
 
 typedef struct {
@@ -37,10 +42,10 @@ typedef struct {
     // What stands on the pages
     const char*           title;    // of the menu when no game runs: "Atari ST"
     const char*           back;     // "Back to the ST"
-    const char*           without;  // "Start without a disk"
+    const char*           without;  // "Start without a disk", NULL: the machine needs a file
     const char*           row[2];   // the drives' rows: "Disk A", "Disk B"
     const gamemenu_key_t* keys;     // the list "Press a key": all keys, the most wanted first
-    int                   key_count;
+    int                   key_count;  // 0: no such row
     // The page "Options" until the player leaves it. row: the chosen row, to
     // keep for the next time.
     gamemenu_did_t (*options)(int* row);
@@ -49,10 +54,16 @@ typedef struct {
     // The list has nothing to choose yet: the start shows the menu first, with
     // this line, "Your disks go in ...". NULL: the list comes first.
     const char* no_files;
-    drives_t* drives;
-    char*     path;  // the game's file, or where the list begins; the chosen file comes back in it
-    size_t    path_size;
-    uint8_t   key;  // out: the key to press
+    drives_t*   drives;  // NULL: a console, without drives
+    const char* name;    // then: the game that runs
+    // Rows of the app's own under the first one, while the machine is on:
+    // "Save", "Load". app_row does the work; GAMEMENU_STAY: back to the menu.
+    const char* const* app_rows;
+    int                app_row_count;
+    gamemenu_did_t (*app_row)(int which);
+    char*   path;  // the game's file, or where the list begins; the chosen file comes back in it
+    size_t  path_size;
+    uint8_t key;  // out: the key to press
 } gamemenu_t;
 
 // The menu while the machine stands still. Returns what to do next.
