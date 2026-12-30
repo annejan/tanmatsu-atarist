@@ -61,6 +61,27 @@ if(APP_TEST OR APP_RELEASE)
 	target_compile_definitions(${crashlog} PRIVATE LOG_LOCAL_LEVEL=ESP_LOG_WARN)
 endif()
 
+# The engine's video.c with our change: a patched copy takes its place, the
+# submodule stays as it is. A patch that does not fit stops the build.
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+	set(patch_file ${CMAKE_CURRENT_LIST_DIR}/../patches/esp32ste-video-line-registers.patch)
+	idf_component_get_property(engine atari_st COMPONENT_LIB)
+	idf_component_get_property(engine_dir atari_st COMPONENT_DIR)
+	set(patched ${CMAKE_BINARY_DIR}/engine/video.c)
+	file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/engine)
+	execute_process(
+		COMMAND patch --quiet --fuzz=0 --no-backup-if-mismatch -o ${patched}.new ${engine_dir}/video.c ${patch_file}
+		RESULT_VARIABLE patch_failed)
+	if(patch_failed)
+		message(FATAL_ERROR "${patch_file} does not fit the engine's video.c")
+	endif()
+	configure_file(${patched}.new ${patched} COPYONLY)
+	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${patch_file} ${engine_dir}/video.c)
+	get_target_property(engine_sources ${engine} SOURCES)
+	list(FILTER engine_sources EXCLUDE REGEX "(^|/)video\\.c$")
+	set_property(TARGET ${engine} PROPERTY SOURCES ${engine_sources} ${patched})
+endif()
+
 if(APP_PAD GREATER 0)
 	target_compile_definitions(${COMPONENT_LIB} PRIVATE APP_PAD=${APP_PAD} APP_PAD_TEXT="${APP_PAD}")
 	target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,app_pad" "-Wl,-u,app_pad_data")

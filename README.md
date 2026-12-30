@@ -2,8 +2,8 @@
 
 An Atari 520 ST, 1040 ST or 1040 STE on the [Tanmatsu](https://nicolaielectronics.nl/tanmatsu)
 badge, with a colour or a black and white screen. The machine is
-[esp32ste](https://github.com/rlucencic/esp32ste) by Robert Lucencic, unchanged, with the
-Musashi 68000 of [esp32emu](https://github.com/rlucencic/esp32emu).
+[esp32ste](https://github.com/rlucencic/esp32ste) by Robert Lucencic with one
+change of ours (`patches/`), and the Musashi 68000 of [esp32emu](https://github.com/rlucencic/esp32emu).
 
 ## What you need
 

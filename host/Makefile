@@ -3,7 +3,8 @@
 #
 # The app on the PC: main/'s own files, the engine and the port kit's menu.
 #   make -j2                 build/atarist-host and build/test_disks
-#   make test                the tests of the zip reader, the disks, the badge's picture code and the keyboard
+#   make test                the tests of the zip reader, the disks, the badge's picture code,
+#                          the STE's picture registers and the keyboard
 #   make run CARD=<folder> SCRIPT=scripts/x.txt SHOTS=<folder>
 # The BSP's and hid-host's headers come from a badge build's
 # managed_components (run "make build DEVICE=tanmatsu" once), or MANAGED=.
@@ -57,6 +58,13 @@ $(BUILD)/app/%.o: $(ROOT)/main/%.c
 $(BUILD)/menu/%.o: $(KIT)/tpk_menu/src/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(INC) -c $< -o $@
+# A copy of the engine's file with our change, as main/CMakeLists.txt makes it
+$(BUILD)/engine/video.c: $(ST)/video.c $(ROOT)/patches/esp32ste-video-line-registers.patch
+	@mkdir -p $(@D)
+	patch --quiet --fuzz=0 --no-backup-if-mismatch -o $@ $^
+$(BUILD)/st/video.o: $(BUILD)/engine/video.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -w $(ENGINE) $(ENG_INC) -c $< -o $@
 $(BUILD)/st/%.o: $(ST)/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -w $(ENGINE) $(ENG_INC) -c $< -o $@
@@ -85,7 +93,12 @@ $(BUILD)/test_badge: $(FRAME)/test_badge.c $(FRAME)/badge.c $(wildcard $(FRAME)/
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(WARN) $(BADGE_INC) $< -Wl,--gc-sections -o $@
 
-test: $(BUILD)/test_disks $(BUILD)/test_badge $(BUILD)/atarist-ikbdlog
+# The engine's video.c by itself, line by line and cycle by cycle
+$(BUILD)/test_video: test_video.c $(BUILD)/engine/video.c
+	$(CC) $(CFLAGS) $(ENGINE) -I$(BUILD)/engine $(ENG_INC) $< -Wl,--gc-sections -o $@
+
+test: $(BUILD)/test_disks $(BUILD)/test_badge $(BUILD)/test_video $(BUILD)/atarist-ikbdlog
+	$(BUILD)/test_video
 	python3 -I test_keyboard.py $(BUILD)/atarist-ikbdlog $(BUILD)/keyboard
 	$(BUILD)/test_badge
 	python3 -I $(FRAME)/test_disks.py $(BUILD)/test_disks

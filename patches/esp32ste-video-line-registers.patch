@@ -1,0 +1,242 @@
+SPDX-FileCopyrightText: 2026 Robert Lucencic
+SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+SPDX-License-Identifier: MIT
+
+For components/atari_st/video.c of esp32ste. The build patches a copy.
+
+The STE's fine scroll ($FF8265) and line offset ($FF820F) count line by line.
+The engine copied both once a frame, as the frame began. Now a write counts for
+the current line when it comes in time: the fine scroll until the line's display
+starts, the line offset until it ends (the limits are Hatari's, src/video.c,
+Video_HorScroll_Write() and Video_LineWidth_WriteByte()). Later it counts from the
+next line on. Each line keeps its fine scroll for the picture. An ST has neither
+register, nothing changes for it.
+
+--- a/components/atari_st/video.c
++++ b/components/atari_st/video.c
+@@ -20,6 +20,13 @@
+     uint8_t frame_hscroll;
+     int hz;
+ 
++    /* The STE's two that count line by line: what they are for this line.
++     * The shifter takes the fine scroll as a line's display starts and the
++     * line offset as it ends, a later write is the next line's (Hatari's)
++     */
++    uint8_t line_hscroll;
++    uint8_t line_skip;
++
+     uint32_t pal_version;                   /* bumped by a palette write that changes it */
+ } vid;
+ 
+@@ -38,6 +45,7 @@
+     uint32_t changes[MAX_LINES];            /* (its colours' or its fetch's) */
+     uint32_t addr[MAX_LINES];               /* the line's first fetch */
+     int16_t de_start[MAX_LINES], de_end[MAX_LINES];     /* its display enable (bus cycles) */
++    uint8_t hscroll[MAX_LINES];             /* its fine scroll */
+     uint8_t nchg[CHG_ROWS];
+     uint32_t chg[CHG_ROWS][MAX_CHG];        /* (cycle + 64) << 16 | index << 12 | colour */
+ } *s_lines;
+@@ -173,6 +181,8 @@
+     int shown, shown_hi;                    /* this frame's display lines, those high there */
+     bool wide, tall;                        /* this frame opened the left/right, top/bottom border */
+     bool tb_tail;                           /* line 309 after an open bottom border: Timer B counts it */
++    bool by_line;                           /* this frame wrote the fine scroll or line offset in its display */
++    uint32_t reach;                         /* its lines' last byte from its base on */
+ } glue;
+ 
+ static void glue_reset(void)
+@@ -273,9 +283,9 @@
+ }
+ 
+ /* The bytes the shifter reads ahead with fine scroll: a 16-pixel group */
+-static int scroll_extra(void)
++static int scroll_extra(int hscroll)
+ {
+-    return vid.frame_hscroll ? (vid.frame_mode == 0 ? 8 : vid.frame_mode == 1 ? 4 : 2) : 0;
++    return hscroll ? (vid.frame_mode == 0 ? 8 : vid.frame_mode == 1 ? 4 : 2) : 0;
+ }
+ 
+ /* The display vertically (tools/vbprobe.py's sweeps, as Hatari has it):
+@@ -432,11 +442,16 @@
+     bool fetched = glue.vde;
+     de_t d = { 0, 0 };
+     uint32_t addr = glue.addr;              /* the line's first fetch */
++    uint8_t hscroll = 0;
+     if (glue.vde) {
+         d = line_de(lc);
+-        int bytes = d.end > d.start ? (d.end - d.start) / 2 + scroll_extra() : 0;
++        int bytes = d.end > d.start ? (d.end - d.start) / 2 + scroll_extra(vid.line_hscroll) : 0;
+         if (bytes) {
+-            glue.addr += bytes + vid.frame_line_offset * 2;
++            hscroll = vid.line_hscroll;
++            if (glue.by_line && addr - vid.frame_base + bytes > glue.reach) {
++                glue.reach = addr - vid.frame_base + bytes;
++            }
++            glue.addr += bytes + vid.line_skip * 2;
+             if (st.monitor != ST_MONITOR_MONO) {
+                 glue.wide |= d.start < 52 || d.end > 376;
+                 glue.tall |= st.line < 63 || st.line > 262;
+@@ -447,14 +462,18 @@
+     }
+     int row = st.line - ROW0;
+     if (s_lines != NULL && row >= 0 && row < MAX_LINES &&
+-        (s_lines->addr[row] != addr || s_lines->de_start[row] != d.start || s_lines->de_end[row] != d.end)) {
++        (s_lines->addr[row] != addr || s_lines->de_start[row] != d.start || s_lines->de_end[row] != d.end ||
++         s_lines->hscroll[row] != hscroll)) {
+         s_lines->addr[row] = addr;
+         s_lines->de_start[row] = d.start;
+         s_lines->de_end[row] = d.end;
++        s_lines->hscroll[row] = hscroll;
+         __atomic_signal_fence(__ATOMIC_RELEASE);
+         s_lines->changes[row]++;
+         s_pal_changes++;
+     }
++    vid.line_hscroll = vid.hscroll;
++    vid.line_skip = vid.line_offset;
+     colours_end(row);
+     vertical(st.line);
+     glue.hi_m20 = hi_at(lc - 20);
+@@ -532,6 +551,26 @@
+     return hz60_at(LEN_LAST - 4) && hz60_at(LEN_LAST) ? 508 : 512;
+ }
+ 
++/* The STE's fine scroll and line offset written: for this line too, or only
++ * from the next on (the cycle counts as for the borders, 4 below Hatari's,
++ * whose limits these are: 56, and the end of the display)
++ */
++static void line_register_write(uint32_t a)
++{
++    int c = st_write_cycle_in_line(a, true);
++    bool in_time = true;
++    if (glue.vde) {
++        int last = a == 0xFF820F ? line_de(c).end : st.monitor == ST_MONITOR_MONO ? 0 : 56;
++        in_time = c <= last - 4;
++        glue.by_line = true;
++    }
++    if (in_time && a == 0xFF820F) {
++        vid.line_skip = vid.line_offset;
++    } else if (in_time) {
++        vid.line_hscroll = vid.hscroll;
++    }
++}
++
+ static void glue_write(void)
+ {
+     if (glue.n < MAX_WRITES) {
+@@ -575,10 +614,14 @@
+     vid.frame_mode = mode & 3;
+     vid.frame_line_offset = vid.line_offset;
+     vid.frame_hscroll = vid.hscroll;
++    vid.line_hscroll = vid.hscroll;
++    vid.line_skip = vid.line_offset;
+     glue.addr = vid.frame_base;
+     glue.vde = false;
+     glue.vstate = 0;
+     update_window();
++    glue.by_line = false;
++    glue.reach = 0;
+     video_frame_lines(0);
+ }
+ 
+@@ -639,14 +682,14 @@
+     if (d.end <= d.start) {
+         return glue.addr;
+     }
+-    int extra = scroll_extra();
++    int extra = scroll_extra(vid.line_hscroll);
+     int start = d.start - extra * 2;
+     int bytes = (d.end - d.start) / 2 + extra;
+     int fetched = c < start ? 0 : (c - start) / 4 * 2;     /* (none in its first 4 cycles) */
+     if (fetched >= bytes && ST_ST_CHIPS() && d.start == 4) {
+         return glue.addr + bytes - 2;   /* the ST's open left border: 2 bytes fewer after (Hatari's) */
+     }
+-    return fetched >= bytes ? glue.addr + bytes + vid.frame_line_offset * 2 : glue.addr + fetched;
++    return fetched >= bytes ? glue.addr + bytes + vid.line_skip * 2 : glue.addr + fetched;
+ }
+ 
+ uint8_t video_read(uint32_t a)
+@@ -727,6 +770,7 @@
+         break;
+     case 0xFF820F:
+         vid.line_offset = v;
++        line_register_write(a);
+         break;
+     case 0xFF8260: {
+         uint8_t mode = (v & 3) == 3 ? 0 : (v & 3);
+@@ -739,6 +783,7 @@
+     }
+     case 0xFF8265:
+         vid.hscroll = v & 0x0F;
++        line_register_write(a);
+         break;
+     }
+ }
+@@ -783,6 +828,9 @@
+          */
+         int stride = line_stride() + (mode.planes == 1 ? 0 : 70);
+         len = mode.height * stride + 8;
++        if (glue.reach + 8 > len) {         /* (the last frame's line offsets went further) */
++            len = glue.reach + 8;
++        }
+         len = len > st.ram_size - lo ? st.ram_size - lo : len;
+         len = len > (VIDEO_PIECES << VIDEO_PIECE_SHIFT) ? VIDEO_PIECES << VIDEO_PIECE_SHIFT : len;
+     }
+@@ -878,18 +926,20 @@
+     return s_bordered || st.monitor == ST_MONITOR_MONO ? y : y + st.first_visible_line - ROW0;
+ }
+ 
+-/* Row y's fetch: its first address, display enable */
+-static void row_fetch(int y, uint32_t *addr, int *start, int *end)
++/* Row y's fetch: its first address, display enable, fine scroll */
++static void row_fetch(int y, uint32_t *addr, int *start, int *end, int *hscroll)
+ {
+     int r = row_of(y);
+     if (s_lines != NULL && r >= 0 && r < MAX_LINES) {
+         *addr = s_lines->addr[r];
+         *start = s_lines->de_start[r];
+         *end = s_lines->de_end[r];
++        *hscroll = s_lines->hscroll[r];
+     } else {
+         *addr = vid.frame_base + y * line_stride();
+         *start = st.monitor == ST_MONITOR_MONO ? 0 : vid.hz == 60 ? 52 : 56;
+         *end = *start + 320;
++        *hscroll = vid.frame_hscroll;
+     }
+ }
+ 
+@@ -903,10 +953,10 @@
+ static void render_line(int y, uint16_t *out, const uint16_t colors[16], const st_screen_mode_t *mode)
+ {
+     uint32_t addr;
+-    int start, end;
+-    row_fetch(y, &addr, &start, &end);
++    int start, end, hscroll;
++    row_fetch(y, &addr, &start, &end, &hscroll);
+     if (mode->planes == 1) {
+-        render_fetch(addr, vid.frame_hscroll, out, colors, mode);
++        render_fetch(addr, hscroll, out, colors, mode);
+         return;
+     }
+     int window = picture_left();
+@@ -925,7 +975,7 @@
+         skip = 0;
+     }
+     int group_bytes = mode->planes * 2;
+-    int hs = skip % 16 + vid.frame_hscroll;
++    int hs = skip % 16 + hscroll;
+     uint32_t from = addr + (uint32_t)(skip / 16 + hs / 16) * group_bytes;
+     render_fetch(from, hs % 16, out, colors, mode);
+     if (lead) {
+@@ -1089,9 +1139,9 @@
+     int r = row_of(y);
+     key += s_lines != NULL && r >= 0 && r < MAX_LINES ? s_lines->changes[r] : 0;
+     uint32_t addr;
+-    int de_start, de_end;
+-    row_fetch(y, &addr, &de_start, &de_end);
+-    int bytes = de_end > de_start ? (de_end - de_start) / 2 + scroll_extra() : 0;
++    int de_start, de_end, hscroll;
++    row_fetch(y, &addr, &de_start, &de_end, &hscroll);
++    int bytes = de_end > de_start ? (de_end - de_start) / 2 + scroll_extra(hscroll) : 0;
+     if (addr < video_window.lo) {
+         return key;
+     }

@@ -168,10 +168,10 @@ With TOS 1.02 (UK) and the scripts in `host/scripts`:
 - A new folder on disk A is there after a restart of the app; "Original
   disks" throws it away (`save.txt`).
 - `make -C host test`: 72 checks of the zip and disk code, the badge's picture
-  code, and 8 checks of the keyboard processor (below).
+  code, 8 checks of the keyboard processor and 10,003 of the STE's picture registers
+  (below).
 
-Not checked: an STE in this app (only EmuTOS fits it here, and that was in
-the engine's own harness), `.stx` files, sound by ear.
+Not checked: `.stx` files, sound by ear.
 
 ## The keyboard processor
 
@@ -213,6 +213,60 @@ was repaired):
 - "By the program" chooses the joystick for programs with a keyboard handler of
   their own. Mindbomb and The B.I.G. Demo want the cursor keys, Froggies the mouse.
 - 23 demos need an STE, and there is no TOS for one here.
+
+## The STE's picture registers
+
+The branch `ste-line-registers`, from test build 5 on. The STE has two registers that a
+demo rewrites from line to line: the fine scroll (`$FF8265`) and the line offset
+(`$FF820F`, words added after a line). The engine copied both once a frame.
+
+When a write counts:
+
+| Register | For this line | Later |
+|---|---|---|
+| `$FF8265` | up to cycle 56, where the display starts | from the next line on |
+| `$FF820F` | up to the end of the line's display (376; 464 with the right border open) | from the next line on |
+
+Outside the display's lines both count at once. The limits are those of Hatari
+(`src/video.c`, `Video_HorScroll_Write()` and `Video_LineWidth_WriteByte()`), read, not
+copied. Atari's own text for the STE gives no cycle for the change. It says that a program
+has about 144 cycles after a line's data to reload the registers, before the next line
+uses them (<https://mikrosk.github.io/doitarchive/doit_st/0309.htm>), which agrees. The
+engine counts 4 cycles less than Hatari for a write, so its limits are 52 and 372.
+
+- Each line now keeps its own fine scroll for the picture. That was the fault of the trial
+  patch with Save The Earth: the demo writes the scroll of the NEXT line at cycle 492 of
+  nearly every line, and the trial drew the whole picture with the frame's last value.
+- The engine stays unmodified. `patches/esp32ste-video-line-registers.patch` goes on a
+  copy of its `video.c`, in `main/CMakeLists.txt` and `host/Makefile`. A patch that no
+  longer fits stops the build. The copy is also called `video.c`, so `main/linker.lf`
+  keeps it in internal RAM.
+- `host/test_video.c` runs that `video.c` alone, with writes at set lines and cycles, on
+  both sides of both limits: 10,003 checks. The engine's own file fails 4,758 of them,
+  the trial patch 2,949. On an ST the registers do nothing, before and after.
+- ST unchanged: 43 demos, 120 s each, 1,290 pictures, and the six scripts (50 pictures
+  and their sound) are the same byte for byte.
+- STE with TOS 1.62, 23 demos: More Or Less Zero, The Art of Profanity, He'e nalu Uhane
+  and We Were @ get back scenes that were garbled; in Save The Earth,
+  Pacemaker and Talk Talk 2 some pictures now stand up to 15 pixels to the left (a title
+  in Talk Talk 2 is in the middle only now).
+- Cost for one frame on the PC (user time, best of 5): ST +0.4% (460 to 462 us, 569 to
+  571 us, within the spread), STE +0.2% and +0.3%, Save The Earth +4.9% (317 to 332 us).
+  Not measured on the badge.
+- Not done: `$FF8264` (fine scroll without the extra fetch); the engine ignores it. The
+  two demos traced that write it (Pacemaker, The Art of Profanity) write 0. A line of 230 bytes with fine scroll reads 8 bytes
+  more here and 2 more in Hatari.
+
+### Found, not in the build: the blitter takes the bus for nothing
+
+STrange roboTS and Circus back2STage open the borders with a blit in every line. That
+line takes 504 cycles here and has to take 512, so the writes for the borders drift by
+8 cycles a line. Hatari's `Blitter_BusArbitration()` charges 4 cycles when the blitter
+takes the bus and 4 when it gives it back; the engine's `turn()` in `blitter.c` charges
+neither. A trial with `st_cpu_wait(8)` there repairs STrange roboTS and the scenes
+of We Were @ and He'e nalu Uhane that the picture registers did not. Circus back2STage
+then has both borders open in each line looked at, but is still garbled. One picture of
+20 Years Atari STE Megademo got narrower with it, not looked into. An ST has no blitter.
 
 ## Badge protocol
 
@@ -311,6 +365,10 @@ discarded sections only (0 bytes placed).
 - A script's line "in the cockpit" is its own word, not a proof: only the picture shows where the game is. Source: NOTES.md "On the badge". Badge: yes. Belongs: playtest.md.
 - A whole Atari ST at 8 MHz (Musashi, esp32ste) takes 8.4 to 12.5 ms of a 20 ms frame on the P4 at 360 MHz with 41 KB of it in internal RAM. Source: NOTES.md "On the badge". Badge: yes. Belongs: performance.md.
 - "Disks" is a word: a search for "disk" and a letter took "Two Disks (Disk 1 of 2)" for disk S. Source: frame/disks.c find_number(). Badge: no. Belongs: storage-memory.md.
+
+- A register that the engine takes once a frame may count line by line on the machine. Log each write with its line and cycle before the repair: the log shows for which line a value is meant. Source: patches/esp32ste-video-line-registers.patch. Badge: no. Belongs: playtest.md.
+- To test one file of an emulator cycle by cycle, `#include` it in a test that supplies the CPU's clock itself, and run the same test on the unpatched file: it must fail there. Source: host/test_video.c. Badge: no. Belongs: playtest.md.
+- A change of one file of a component that is a submodule: patch a copy at configure time, take the original out of the target's SOURCES and put the copy in. With the same file name the linker fragments still match. Source: main/CMakeLists.txt. Badge: no. Belongs: scaffold/patching.md.
 
 ## For the port kit
 
