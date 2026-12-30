@@ -269,13 +269,13 @@ static void find_tos(void) {
 // Takes the file at `path` as the game: its disks, its settings
 static const char* take_game(void) {
     static disk_set_t next;
-    const char*       why = disks_find(&next, path);
+    const bool        script = opened;  // (the player's own last game stays)
+    opened                   = false;
+    const char* why          = disks_find(&next, path);
     if (why != NULL) return why;
     SET = next;
     load_own();
-    if (opened) {
-        opened = false;  // (the player's own last game stays)
-    } else if (strcmp(all.game, path) != 0) {
+    if (!script && strcmp(all.game, path) != 0) {
         snprintf(all.game, sizeof(all.game), "%s", path);  // the list begins here the next time
         all_dirty = true;
     }

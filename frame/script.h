@@ -20,7 +20,8 @@
 //   shot <name>           keeps the picture on the panel
 //   say <text>            a line in the log, with what the app is doing
 //   open <file>           starts this game, as "Other game" does. The file is a path
-//                         on the card; the player's own last game stays noted
+//                         on the card; the player's own last game stays noted. At time 0,
+//                         before the list of files, or while a game runs
 //   mark <name>           a line with the frames since the mark before: their time,
 //                         how many were too long, the sound's gaps and slowest speed
 //   frames <n>            holds the script until the machine has run n frames since the
