@@ -388,6 +388,7 @@ milliseconds. That is still to do. The owner plays by hand first.
 | test 4, 2026-12-30 | 1,476,304 bytes | c1a5931, never on a badge |
 | release 4, 2026-12-30 | 1,462,016 bytes | c1a5931, never on a badge |
 | test 5, 2026-12-30 | 1,476,656 bytes | 3d4753b (branch `ste-line-registers`), never on a badge |
+| test 6, 2026-12-30 | 1,478,192 bytes | 4cd053e (the same branch), never on a badge |
 
 All pass `tools/check-page-tail.py` and `tools/check-softfloat.sh`. Of the
 size, the 68000's instructions are 886 KB. Internal RAM: 123 KB of code (41 KB of it
