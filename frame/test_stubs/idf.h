@@ -36,6 +36,19 @@ int          xTaskCreatePinnedToCore(void (*code)(void*), const char* name, uint
 BaseType_t   xQueueReceive(QueueHandle_t queue, void* item, TickType_t wait);
 
 int64_t     esp_timer_get_time(void);
+typedef struct {
+    void (*callback)(void*);
+    void*       arg;
+    const char* name;
+    bool        skip_unhandled_events;
+} esp_timer_create_args_t;
+typedef void* esp_timer_handle_t;
+esp_err_t   esp_timer_create(const esp_timer_create_args_t* args, esp_timer_handle_t* timer);
+esp_err_t   esp_timer_start_periodic(esp_timer_handle_t timer, uint64_t us);
+#define portMUX_TYPE                 int
+#define portMUX_INITIALIZER_UNLOCKED 0
+#define portENTER_CRITICAL(lock)     ((void)(lock))
+#define portEXIT_CRITICAL(lock)      ((void)(lock))
 #define MALLOC_CAP_SPIRAM   1
 #define MALLOC_CAP_INTERNAL 2
 size_t      heap_caps_get_free_size(uint32_t caps);

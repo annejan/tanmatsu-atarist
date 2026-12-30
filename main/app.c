@@ -141,6 +141,7 @@ static uint32_t read_input(void) {
 // The menu took the presses, their other events (a key's scancode) may still
 // come: they are read here and are nobody's
 static void drop_input(void) {
+    plat_forget_pad();
     for (int i = 0; i < 3; i++) {
         tpk_menu_port_wait();
         read_input();

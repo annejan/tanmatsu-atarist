@@ -210,8 +210,11 @@ static void type(uint32_t at, const char* text) {
     }
 }
 
-// A picture was kept: on the badge that takes a while. The script's clock
-// stands still for as long, or a key would come and go in one frame.
+// The script's clock goes with the app's looks at its input. It stands still while a
+// picture is kept, and while the app does not look for longer than LOOK ms: at its start,
+// for seconds on the badge, or in a folder on the card. Else a button would come and
+// go between two looks, and all presses of that time with it.
+#define LOOK 50
 static bool stands;
 
 static void step(const step_t* s) {
@@ -306,7 +309,11 @@ static bool holding(uint32_t ms) {
 void script_due(uint32_t ms) {
     static uint32_t last;
     if (!script_running()) return;
-    if (stands) held += ms - last;
+    if (stands) {
+        held += ms - last;
+    } else if (ms - last > LOOK) {
+        held += ms - last - LOOK;
+    }
     stands = false;
     last   = ms;
     now = ms - held;

@@ -104,7 +104,13 @@ $(BUILD)/test_soundpace: $(FRAME)/test_soundpace.c $(FRAME)/soundpace.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(WARN) $< -o $@
 
-test: $(BUILD)/test_disks $(BUILD)/test_badge $(BUILD)/test_soundpace $(BUILD)/test_video $(BUILD)/atarist-ikbdlog
+# Taps on the gamepad while the app does not look
+$(BUILD)/test_padqueue: $(FRAME)/test_padqueue.c $(FRAME)/padqueue.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(WARN) $(BADGE_INC) $< -o $@
+
+test: $(BUILD)/test_padqueue $(BUILD)/test_disks $(BUILD)/test_badge $(BUILD)/test_soundpace $(BUILD)/test_video $(BUILD)/atarist-ikbdlog
+	$(BUILD)/test_padqueue
 	$(BUILD)/test_soundpace
 	$(BUILD)/test_video
 	python3 -I test_keyboard.py $(BUILD)/atarist-ikbdlog $(BUILD)/keyboard

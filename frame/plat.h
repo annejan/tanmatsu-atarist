@@ -38,6 +38,9 @@ void plat_frame(int hz, bool drawn);
 // The sound runs short of frames: better not draw this one
 bool plat_late(void);
 
+// What the gamepad did since the last look is nobody's (padqueue.h)
+void plat_forget_pad(void);
+
 void plat_log(const char* format, ...) __attribute__((format(printf, 1, 2)));
 
 // Back to the launcher

@@ -27,6 +27,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "freertos/timers.h"
+#include "padqueue.h"
 #include "plat.h"
 #include "script.h"
 #include "sdkconfig.h"
@@ -268,6 +269,36 @@ bool tpk_menu_port_event(bsp_input_event_t* event) {
     return input_queue != NULL && xQueueReceive(input_queue, event, 0) == pdTRUE;
 }
 
+// The gamepad beside the app, every 5 ms: padqueue.h
+static struct {
+    padqueue_t   queue;
+    portMUX_TYPE lock;
+} pad = {.lock = portMUX_INITIALIZER_UNLOCKED};
+
+static void pad_look(void* arg) {
+    (void)arg;
+    badge_hid_state_t state;
+    badge_hid_take_state(&state, false, false);
+    portENTER_CRITICAL(&pad.lock);
+    padqueue_sample(&pad.queue, &state.gamepad);
+    portEXIT_CRITICAL(&pad.lock);
+}
+
+static void pad_start(void) {
+    const esp_timer_create_args_t args = {.callback = pad_look, .name = "gamepad", .skip_unhandled_events = true};
+    esp_timer_handle_t            timer;
+    if (esp_timer_create(&args, &timer) != ESP_OK || esp_timer_start_periodic(timer, 5000) != ESP_OK) {
+        ESP_LOGW(TAG, "No timer for the gamepad");
+    }
+}
+
+void plat_forget_pad(void) {
+    pad_look(NULL);
+    portENTER_CRITICAL(&pad.lock);
+    padqueue_forget(&pad.queue);
+    portEXIT_CRITICAL(&pad.lock);
+}
+
 void tpk_menu_port_usb(tpk_menu_usb_t* usb) {
     // badge_hid counts how far the mouse went since the start; here it is how
     // far since the call before
@@ -275,8 +306,11 @@ void tpk_menu_port_usb(tpk_menu_usb_t* usb) {
     badge_hid_state_t state;
     badge_hid_take_state(&state, true, true);
     memset(usb, 0, sizeof(*usb));
-    usb->pad    = state.gamepad_seen;
-    usb->report = state.gamepad;
+    usb->pad = state.gamepad_seen;
+    portENTER_CRITICAL(&pad.lock);
+    padqueue_sample(&pad.queue, &state.gamepad);  // (also without the timer)
+    usb->report = padqueue_look(&pad.queue, tpk_menu_port_ms());
+    portEXIT_CRITICAL(&pad.lock);
     if (state.mouse_seen) {
         usb->dx      = state.mouse_x - x;
         usb->dy      = state.mouse_y - y;
@@ -349,6 +383,7 @@ bool badge_start(void) {
         ESP_LOGW(TAG, "No USB host");
         bsp_power_set_usb_host_boost_enabled(false);
     }
+    pad_start();
 #ifdef APP_TEST
     // Read once: the start after the test is a player's
     if (script_load(BADGE_FOLDER "/autorun.txt")) {

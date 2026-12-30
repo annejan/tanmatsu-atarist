@@ -386,6 +386,25 @@ frame with its picture and its sound data. "Dry" counts blocks for which the sou
 - The owner said of revision 4 that FirST Love, Darwins Dilemma and SaboTagE look and sound nice, SaboTagE "a bit crunchy", and
   that changing demos in the menu "is super". Nobody has heard SaboTagE with this build yet.
 
+## Short presses of the gamepad
+
+On 2026-12-30 the script `pad.txt` of tanmatsu-atari8 failed on the badge with the same `frame/` as here: the list stayed on its
+first row. Two faults, neither in the menu's wrap upwards:
+
+1. **The test player.** Its clock began before the app read the ROMs and the folder. All steps of those 2 s then ran in one
+   call. Keys wait in a queue, but the gamepad is a state, so its presses and releases cancelled each other. `HOST_SLOW=1`
+   gives the PC build the badge's waits: it then failed in the same way, picture for picture. Now the script's clock counts
+   at most 50 ms between two looks of the app.
+2. **The app itself.** The menu asks for the gamepad's state when it looks. A press that began and ended while a page
+   was drawn, a folder read or a disk unpacked was lost, and one that was held at the first look after more than 250 ms was
+   taken for held from before. With the keys nothing was lost. Now a timer samples the gamepad every 5 ms and each change
+   waits for a look (`frame/padqueue.h`). `frame/test_padqueue.c` plays taps into such a gap: without the queue none of
+   three arrives, with it all three. A game's start throws away what waits.
+
+Builds up to 6665cee have both. The first fault is in test builds only.
+
+A short click of the mouse in such a gap over 250 ms is still lost: the kit's menu forgets it at its first look.
+
 ## Release 0.1.0
 
 The code is that of test build 6 and one change: the menu comes first when the card has nothing to choose ("EmuTOS", above).
@@ -450,6 +469,8 @@ discarded sections only (0 bytes placed).
 - Move an emulated pointer by a way (`mouse 0 10`), not by a key's time, where a script has to hit a line of text. Source: host/scripts/speed.txt. Badge: yes. Belongs: playtest.md.
 - A chip that takes the bus costs time for the change over too, not only for its own accesses: 4 cycles when the ST's blitter takes it and 4 when it gives it back. Without them a full-screen demo drifts by 8 cycles in every line and its picture is noise. Garbled pictures that begin with a blit in every line point here. Source: patches/esp32ste-blitter.patch, NOTES.md "The blitter takes the bus for 8 cycles". Badge: no. Belongs: playtest.md.
 - A change of one file of a component that is a submodule: patch a copy at configure time, take the original out of the target's SOURCES and put the copy in. With the same file name the linker fragments still match. Source: main/CMakeLists.txt. Badge: yes. Belongs: scaffold/patching.md.
+- A gamepad that is read as a state loses each press that ends before the next look; keys come as events and are safe. Sample the pad beside the app and queue its changes, one for each look. Source: frame/padqueue.h, NOTES.md "Short presses of the gamepad". Badge: the fault yes (tanmatsu-atari8's pad.txt, 2026-12-30), the repair not yet. Belongs: scaffold input, playtest.md.
+- A test script's clock must go with the app's looks at its input, not with the wall clock, else a slow start runs many steps in one call and presses cancel each other. Give the PC build the badge's waits, then it fails there too. Source: frame/script.c script_due(), frame/host.c HOST_SLOW. Badge: the fault yes. Belongs: playtest.md.
 
 ## For the port kit
 
@@ -468,6 +489,10 @@ Wish for the kit: `tpk_display_picture_busy(NULL)` should be false.
 An app gives an `appconf.h` and the functions of `app.h`. Until the kit has
 it, tanmatsu-atari8 takes this repository as a submodule, so both have to be
 published together, or `frame/` has to move first.
+
+Another wish: the queue of `padqueue.h` belongs in `tpk_badge_hid`, or in `tpk_menu`, whose `next_act()` compares two states
+of the gamepad. `gamepad_pressed` of `badge_hid_take_state()` has the latch, but with the pad's own button numbers, without
+names and directions. All apps with `tpk_menu` lose short presses of a gamepad while the menu does not look.
 
 ## The other Ataris: a plan
 

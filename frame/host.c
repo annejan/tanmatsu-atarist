@@ -34,6 +34,12 @@ static uint16_t pages[2][TPK_MENU_W * TPK_MENU_H];
 static uint16_t panel[TPK_MENU_W * TPK_MENU_H];
 static int      next_picture, next_page;
 
+// HOST_SLOW=1: the times when the badge does not look at its input, as measured on
+// 2026-12-30: 2.2 s from the script's start to the first look, 1.2 s for a picture that
+// is kept. The script then goes on where the app looks at its keys, as in badge.c. A
+// script has to do the same with all that.
+static bool slow;
+
 static void finish(void);
 
 // ---- The script -------------------------------------------------------------------
@@ -41,6 +47,7 @@ static void finish(void);
 void script_shot(const char* name) {
     char path[600];
     snprintf(path, sizeof(path), "%s/%s.ppm", shots, name);
+    if (slow) clock_ms += 1200;
     FILE* f = shots[0] != '\0' ? fopen(path, "wb") : NULL;
     if (f == NULL) return;
     fprintf(f, "P6 %d %d 255\n", TPK_MENU_W, TPK_MENU_H);
@@ -71,7 +78,7 @@ void script_end(bool passed) {
 // The clock goes on, and the script with it
 static void later(double ms) {
     clock_ms += ms;
-    script_due((uint32_t)clock_ms);
+    if (!slow) script_due((uint32_t)clock_ms);
     if (!script_running()) {
         printf("FAILED: the script has no \"end\"\n");
         exit(1);
@@ -81,6 +88,7 @@ static void later(double ms) {
 // ---- tpk_menu_port.h ----------------------------------------------------------------
 
 bool tpk_menu_port_event(bsp_input_event_t* e) {
+    if (slow) script_due((uint32_t)clock_ms);
     return script_event(e);
 }
 
@@ -146,6 +154,9 @@ bool plat_late(void) {
     return false;
 }
 
+void plat_forget_pad(void) {
+}
+
 void plat_frame(int hz, bool drawn) {
     (void)drawn;
     static int16_t sound[2 * 1024];
@@ -200,6 +211,8 @@ int main(int argc, char** argv) {
     if (argc > 4 && (wav = fopen(argv[4], "wb+")) != NULL) {
         for (int i = 0; i < 44; i++) fputc(0, wav);
     }
+    slow = getenv("HOST_SLOW") != NULL;
+    if (slow) clock_ms = 2200;
     app_run(true);
     printf("%7d ms  the player left\n", (int)clock_ms);
     finish();
