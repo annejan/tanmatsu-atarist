@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 #
 # What runs for every instruction or every line of the ST's picture is in
-# internal RAM, 65 KB of it. The badge's flash is slow to read again after a
+# internal RAM, 41 KB of it. The badge's flash is slow to read again after a
 # cache miss, and the ST's memory streams through the same cache. The 68000's
 # instructions themselves (886 KB) stay in flash.
 [mapping:atarist_machine]

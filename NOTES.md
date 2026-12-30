@@ -85,7 +85,7 @@ named `SIDE2` (disk 1), `SIDE3` and `SIDE4` (disk 2) mark the sides.
 - The clock is the codec: the ST runs until its sound is one frame and a
   half ahead, the sound task takes 25,033 Hz to the codec's measured rate.
 - What runs for every instruction or line of the picture is in internal RAM
-  (`main/linker.lf`), 65 KB; the effect is not measured.
+  (`main/linker.lf`), 41 KB; the effect is not measured.
 - Core 0: the ST. Core 1: sound (priority 6), picture, USB. The keyboard
   task goes to priority 7, above them.
 - The picture is drawn only when the ST's screen changed
@@ -170,14 +170,14 @@ pictures and `record.txt` in `/sd/atarist` and goes back to the launcher.
 
 | Build | Size | 64 KB pages of 128 in AppFS | State |
 |---|---|---|---|
-| release (`RELEASE=1`), 2026-12-30 | 1,461,136 bytes | 23 | built, never on a badge |
-| test (`TEST=1`), 2026-12-30 | 1,475,376 bytes | 23 | built, never on a badge |
+| release (`RELEASE=1`), 2026-12-30 | 1,461,136 bytes | 23 | 334e961, never on a badge |
+| test (`TEST=1`), 2026-12-30 | 1,475,376 bytes | 23 | 334e961, never on a badge |
 
 Both pass `tools/check-page-tail.py` and `tools/check-softfloat.sh`. Of the
-size, the 68000's instructions are 886 KB. Internal RAM: 123 KB of code (65 KB of it
+size, the 68000's instructions are 886 KB. Internal RAM: 123 KB of code (41 KB of it
 the machine's), 88 KB of data. The ELF has none of SoftFloat's functions, where
 the library `libmusashi.a` has 108; the map file lists `softfloat.c.obj` with
-discarded sections only.
+discarded sections only (0 bytes placed).
 
 ## Lessons for the skill
 
