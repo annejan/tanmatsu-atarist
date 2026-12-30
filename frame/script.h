@@ -19,8 +19,13 @@
 //   button l|r down|up    and its buttons
 //   shot <name>           keeps the picture on the panel
 //   say <text>            a line in the log, with what the app is doing
-//   frames <n>            holds the script until the machine has run n frames, 60 s at
-//                         most: unpacking the disks takes longer on the badge
+//   open <file>           starts this game, as "Other game" does. The file is a path
+//                         on the card; the player's own last game stays noted
+//   mark <name>           a line with the frames since the mark before: their time,
+//                         how many were too long, the sound's gaps and slowest speed
+//   frames <n>            holds the script until the machine has run n frames since the
+//                         start or the last "open", 60 s at most: unpacking the disks
+//                         takes longer on the badge
 //   arrows <what>         the run fails when the arrow keys are something else
 //   screen <w>            or when the machine's screen has another width
 //   end                   the run is over
@@ -43,4 +48,5 @@ void script_usb(tpk_menu_usb_t* usb);
 // The platform's part (host/host.c, badge.c)
 void script_shot(const char* name);
 void script_log(const char* line);
+void script_mark(const char* name);
 void script_end(bool passed);  // may return: the script does nothing more

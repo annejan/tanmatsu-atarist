@@ -29,6 +29,8 @@
 #include "freertos/timers.h"
 #include "plat.h"
 #include "script.h"
+#include "sdkconfig.h"
+#include "soundpace.h"
 #include "tpk_audio.h"
 #include "tpk_audio_ring.h"
 #include "tpk_crashlog.h"
@@ -103,11 +105,19 @@ void plat_page_show(const uint16_t* page) {
 // machine waits for it (plat_frame()): the codec keeps the time.
 #define CHUNK 256
 
+// A machine that is too slow for a moment: below the mark where pictures are left
+// out the sound gets slower in place of gaps (soundpace.h)
+#define PACE_LOW   CONFIG_TPK_AUDIO_RING_LOW
+#define PACE_LEAST (CONFIG_TPK_AUDIO_BLOCK_FRAMES + 94)
+_Static_assert(PACE_LOW > PACE_LEAST, "no room for the sound's pace");
+
 static struct {
     TaskHandle_t task;
     atomic_bool  on, running;
     uint32_t     step;  // frames in for a codec frame, 16.16
-} sound;
+    uint32_t     pace;  // of it, SOUNDPACE_ONE: all
+    uint32_t     slowest;  // since the heartbeat before
+} sound = {.pace = SOUNDPACE_ONE, .slowest = SOUNDPACE_ONE};
 
 static void sound_task(void* arg) {
     (void)arg;
@@ -135,9 +145,12 @@ static void sound_task(void* arg) {
             vTaskDelay(1);
             continue;
         }
+        sound.pace = soundpace_next(sound.pace, tpk_audio_ring_level(), PACE_LOW, PACE_LEAST);
+        if (sound.pace < sound.slowest) sound.slowest = sound.pace;
+        const uint32_t step  = (uint32_t)((uint64_t)sound.step * sound.pace / SOUNDPACE_ONE);
         const uint32_t end   = (uint32_t)n << 16;
         uint32_t       count = 0;
-        for (; at < end; at += sound.step) {
+        for (; at < end; at += step) {
             const int16_t* p    = in + 2 * (at >> 16);
             const int32_t  part = (int32_t)(at & 0xFFFF);
             out[2 * count]      = (int16_t)(p[0] + (((int32_t)p[2] - p[0]) * (part >> 1) >> 15));
@@ -171,6 +184,14 @@ static struct {
     uint32_t frames, drawn, us, longest;
 } work;
 
+#ifdef APP_TEST
+// The same since the script's last mark (script.h)
+static struct {
+    uint32_t frames, drawn, longest, late, dry, slowest;
+    uint64_t us;
+} span = {.slowest = SOUNDPACE_ONE};
+#endif
+
 void plat_sound(bool on) {
     sound.on = on;
     if (!on) {
@@ -187,6 +208,14 @@ void plat_frame(int hz, bool drawn) {
         if (us > work.longest) work.longest = us;
         work.frames++;
         if (drawn) work.drawn++;
+#ifdef APP_TEST
+        span.frames++;
+        span.us += us;
+        if (drawn) span.drawn++;
+        if (us > span.longest) span.longest = us;
+        if (us > 1000000u / (unsigned)hz) span.late++;
+        if (sound.pace < span.slowest) span.slowest = sound.pace;
+#endif
     }
     // One frame and a half ahead of the sound task, no more
     const int ahead = APP_SOUND_HZ * 3 / (2 * hz);
@@ -206,10 +235,11 @@ static void beat(char* text, size_t size) {
     tpk_display_stats_t shown;
     tpk_display_get_stats(&shown);
     const uint32_t n = work.frames - frames;
-    snprintf(text, size, APP_MACHINE " %u frames, %u drawn, %u us each, longest %u us; sound ring %u, ran dry %u; pictures %u",
+    snprintf(text, size, APP_MACHINE " %u frames, %u drawn, %u us each, longest %u us; sound ring %u, ran dry %u, slowest %u%%; pictures %u",
              (unsigned)n, (unsigned)(work.drawn - drawn), n > 0 ? (unsigned)((work.us - us) / n) : 0,
              (unsigned)work.longest, (unsigned)tpk_audio_ring_level(), (unsigned)(under - underruns),
-             (unsigned)shown.presented);
+             (unsigned)(sound.slowest * 100 / SOUNDPACE_ONE), (unsigned)shown.presented);
+    sound.slowest = SOUNDPACE_ONE;
     frames       = work.frames;
     drawn        = work.drawn;
     us           = work.us;
@@ -350,23 +380,68 @@ void plat_leave(void) {
 }
 
 #ifdef APP_TEST
+// The script's lines go to the card in a task of their own: written by the machine's
+// task they were its longest frames (38 to 138 ms), and the sound ran dry with them
+static QueueHandle_t notes;
+static atomic_int    notes_left;
+
+static void notes_task(void* arg) {
+    (void)arg;
+    char line[200];
+    for (;;) {
+        if (xQueueReceive(notes, line, portMAX_DELAY) != pdTRUE) continue;
+        tpk_heartbeat_note("%s", line);
+        notes_left--;
+    }
+}
+
+static void note(const char* line) {
+    char copy[200];
+    strlcpy(copy, line, sizeof(copy));
+    if (notes == NULL) {
+        notes = xQueueCreate(16, sizeof(copy));
+        if (notes == NULL || xTaskCreatePinnedToCore(notes_task, "app-notes", 6144, NULL, 1, NULL, 1) != pdPASS) return;
+    }
+    notes_left++;
+    if (xQueueSend(notes, copy, 0) != pdTRUE) notes_left--;
+}
+
 void script_shot(const char* name) {
     char path[120];
     snprintf(path, sizeof(path), BADGE_FOLDER "/%s.shot", name);
     const esp_err_t err = tpk_display_dump(path, false);
-    tpk_heartbeat_note("shot %s: %s", name, esp_err_to_name(err));
+    char line[80];
+    snprintf(line, sizeof(line), "shot %s: %s", name, esp_err_to_name(err));
+    note(line);
     work.from = 0;  // (the write is no work of the machine)
 }
 
 void script_log(const char* line) {
     ESP_LOGI(TAG, "%s", line);
-    tpk_heartbeat_note("%s", line);
-    tpk_sdlog_flush();
+    note(line);
+}
+
+void script_mark(const char* name) {
+    uint32_t dry, consumed;
+    tpk_audio_ring_stats(&dry, &consumed);
+    char line[200];
+    snprintf(line, sizeof(line),
+             "mark %s: %u frames, %u drawn, %u us each, longest %u us, %u longer than a frame lasts; sound ran dry %u, "
+             "slowest %u%%",
+             name, (unsigned)span.frames, (unsigned)span.drawn,
+             span.frames > 0 ? (unsigned)(span.us / span.frames) : 0, (unsigned)span.longest, (unsigned)span.late,
+             (unsigned)(dry - span.dry), (unsigned)(span.slowest * 100 / SOUNDPACE_ONE));
+    note(line);
+    ESP_LOGI(TAG, "%s", line);
+    memset(&span, 0, sizeof(span));
+    span.dry     = dry;
+    span.slowest = SOUNDPACE_ONE;
 }
 
 void script_end(bool passed) {
     script_log(passed ? "The test has ended" : "The test FAILED");
     plat_sound(false);
+    for (int i = 0; notes_left > 0 && i < 300; i++) vTaskDelay(pdMS_TO_TICKS(10));
     plat_leave();
 }
 #endif

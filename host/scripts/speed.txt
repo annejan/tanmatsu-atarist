@@ -1,0 +1,52 @@
+# How fast the ST runs, on the badge in under three minutes: SaboTagE (its
+# costliest part), FirST Love and Their Finest Hour (the flight). Each "mark" is a line
+# in record.txt with what was measured since the mark before. The files have to be on
+# the card, the demos with the settings of theirs (SaboTagE: STE with 4 MB, FirST
+# Love: ST with 4 MB). No "say" or "shot" inside a part that counts: the picture is
+# written by the machine's own task.
+0 open roms/atarist/Demos/SaboTagE (Paradox, 2016).zip
++100 frames 500
++0 mark SaboTagE: TOS looks for a hard disk
++0 frames 1300
++100 key spacem
++3000 mark SaboTagE: loads
++21000 mark SaboTagE: first part
++13000 mark SaboTagE: colours in every line
++0 shot v1
++100 open roms/atarist/Demos/FirST Love (Overlanders, 2021).zip
++100 frames 400
++0 mark FirST Love: loads
++12000 mark FirST Love
++0 shot v2
++100 open roms/atarist/Their-Finest-Hour-The-Battle-of-Britain_Atari-ST_EN.zip
++100 frames 415
++0 down left              # the pointer to drive A, and open it
++712 up left
++100 down up
++561 up up
++300 key spacel
++200 key spacel
++4000 down right          # to the game
++1075 up right
++100 down down
++414 up down
++300 key spacel
++200 key spacel
++12000 key spacel         # past the credits
++3000 key spacel
++3000 key spacel
++9000 shot v3
++0 mouse 0 10             # (a way, not a time) a training flight, the Spitfire, the first mission
++400 key spacel
++4000 key spacel
++4500 key spacel
++9000 key spacel
++16000 mark Their Finest Hour: menus and loading
++0 shot v4
++100 mark (the picture)
++0 down right
++1500 up right
++100 key left 1500
++5000 mark Their Finest Hour: the flight
++0 shot v5
++100 end

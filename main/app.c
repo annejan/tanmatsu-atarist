@@ -30,6 +30,7 @@ static char            all_path[180], own_path[180], work_folder[180];
 static tos_t           tos[TOS_MAX];
 static int             tos_count;
 static char            path[SETTINGS_PATH_LEN];
+static bool            opened;  // a test's script put another file in path: app_open()
 static app_status_t    status = {.machine = "none", .arrows = "joystick", .drive = {-1, -1}};
 static stmenu_host_t   host;
 
@@ -158,6 +159,12 @@ static gamemenu_did_t run(void) {
     plat_sound(true);
     for (;;) {
         const uint32_t commands = read_input();
+        if (opened) {
+            plat_sound(false);
+            control_release();
+            machine_joystick(0);
+            return GAMEMENU_OTHER;
+        }
         if (commands & (CMD_MENU | CMD_MENU_PAD)) {
             plat_sound(false);
             control_release();
@@ -266,11 +273,20 @@ static const char* take_game(void) {
     if (why != NULL) return why;
     SET = next;
     load_own();
-    if (strcmp(all.game, path) != 0) {
+    if (opened) {
+        opened = false;  // (the player's own last game stays)
+    } else if (strcmp(all.game, path) != 0) {
         snprintf(all.game, sizeof(all.game), "%s", path);  // the list begins here the next time
         all_dirty = true;
     }
     return NULL;
+}
+
+bool app_open(const char* file) {
+    struct stat st;
+    snprintf(path, sizeof(path), "%s/%s", plat_card(), file);
+    opened = stat(path, &st) == 0;
+    return opened;
 }
 
 static void first_path(void) {
@@ -340,7 +356,10 @@ void app_run(bool card) {
     for (;;) {
         if (did == GAMEMENU_BACK) {
             host.menu.running = false;
-            did          = gamemenu_start(&host.menu);
+            bsp_input_event_t event;
+            tpk_menu_port_wait();
+            tpk_menu_port_event(&event);  // (a script may open a file in place of the player)
+            did = opened ? GAMEMENU_OTHER : gamemenu_start(&host.menu);
             save_settings();
         }
         if (did == GAMEMENU_LEAVE) break;

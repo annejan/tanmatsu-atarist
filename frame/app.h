@@ -21,6 +21,10 @@ typedef struct {
 } app_status_t;
 void app_status(app_status_t* status);
 
+// For the tests (script.h): the next thing that the app does is to start this file, a
+// path on the card. False: it is not there.
+bool app_open(const char* file);
+
 // The machine's sound: stereo frames at APP_SOUND_HZ. The sound task calls
 // this beside the machine, between plat_sound(true) and plat_sound(false).
 // Returns how many there were.

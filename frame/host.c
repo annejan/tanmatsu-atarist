@@ -57,6 +57,12 @@ void script_log(const char* line) {
     printf("%s\n", line);
 }
 
+void script_mark(const char* name) {
+    app_status_t s;
+    app_status(&s);
+    printf("%7d ms  mark %s: %u frames, %u drawn\n", (int)clock_ms, name, s.frames, s.drawn);
+}
+
 void script_end(bool passed) {
     finish();
     exit(passed ? 0 : 1);

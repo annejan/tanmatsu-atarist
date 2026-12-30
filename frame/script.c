@@ -14,12 +14,13 @@
 
 typedef struct {
     uint32_t at;
-    char     what[60];
+    char     what[110];
 } step_t;
 
 static step_t*           steps;
 static int               step_count, step_at;
 static uint32_t          now, held;
+static unsigned          opened;  // the machine's frames at the last "open"
 static bsp_input_event_t events[64];
 static unsigned          event_in, event_out;
 static tpk_menu_usb_t    usb;
@@ -256,6 +257,13 @@ static void step(const step_t* s) {
     } else if (sscanf(w, "shot %59s", a) == 1) {
         script_shot(a);
         stands = true;
+    } else if (strncmp(w, "open ", 5) == 0) {
+        app_status_t st;
+        app_status(&st);
+        opened = st.frames;
+        if (!app_open(w + 5)) fail("there is no %s", w + 5);
+    } else if (strncmp(w, "mark ", 5) == 0) {
+        script_mark(w + 5);
     } else if (strncmp(w, "say ", 4) == 0) {
         tell(w + 4);
     } else if (sscanf(w, "arrows %59s", a) == 1) {
@@ -284,13 +292,13 @@ static bool holding(uint32_t ms) {
     app_status_t    s;
     if (sscanf(steps[step_at].what, "frames %u", &n) != 1) return false;
     app_status(&s);
-    if (s.frames >= n) {
+    if (s.frames - opened >= n) {
         step_at++;
         from = 0;
         return false;
     }
     if (from == 0) from = ms;
-    if (ms - from > 60000) fail("the machine has run %u frames, not %u", (unsigned)s.frames, n);
+    if (ms - from > 60000) fail("the machine has run %u frames, not %u", s.frames - opened, n);
     held = ms - steps[step_at].at;
     return true;
 }

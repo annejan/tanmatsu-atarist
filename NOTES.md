@@ -237,7 +237,7 @@ engine counts 4 cycles less than Hatari for a write, so its limits are 52 and 37
 - Each line now keeps its own fine scroll for the picture. That was the fault of the trial
   patch with Save The Earth: the demo writes the scroll of the NEXT line at cycle 492 of
   nearly every line, and the trial drew the whole picture with the frame's last value.
-- The engine stays unmodified. `patches/esp32ste-video-line-registers.patch` goes on a
+- The engine stays unmodified. `patches/esp32ste-video.patch` goes on a
   copy of its `video.c`, in `main/CMakeLists.txt` and `host/Makefile`. A patch that no
   longer fits stops the build. The copy is also called `video.c`, so `main/linker.lf`
   keeps it in internal RAM.
@@ -257,16 +257,63 @@ engine counts 4 cycles less than Hatari for a write, so its limits are 52 and 37
   two demos traced that write it (Pacemaker, The Art of Profanity) write 0. A line of 230 bytes with fine scroll reads 8 bytes
   more here and 2 more in Hatari.
 
-### Found, not in the build: the blitter takes the bus for nothing
+### The blitter takes the bus for 8 cycles
 
-STrange roboTS and Circus back2STage open the borders with a blit in every line. That
-line takes 504 cycles here and has to take 512, so the writes for the borders drift by
-8 cycles a line. Hatari's `Blitter_BusArbitration()` charges 4 cycles when the blitter
-takes the bus and 4 when it gives it back; the engine's `turn()` in `blitter.c` charges
-neither. A trial with `st_cpu_wait(8)` there repairs STrange roboTS and the scenes
-of We Were @ and He'e nalu Uhane that the picture registers did not. Circus back2STage
-then has both borders open in each line looked at, but is still garbled. One picture of
-20 Years Atari STE Megademo got narrower with it, not looked into. An ST has no blitter.
+From test build 6 on (`patches/esp32ste-blitter.patch`). STrange roboTS and Circus
+back2STage open the borders with a blit in every line. That line took 504 cycles here and
+has to take 512, so the writes for the borders drifted by 8 cycles a line. Hatari's
+`Blitter_BusArbitration()` charges 4 cycles when the blitter takes the bus and 4 when it
+gives it back; the engine's `turn()` charged neither. With them STrange roboTS and more
+scenes of We Were @ and He'e nalu Uhane are right. Circus back2STage has both borders open,
+but is still garbled.
+
+20 Years Atari STE Megademo looked worse at first, its title smaller. It is right: the demo
+opens the bottom border with a write at the end of line 262. That write came on line 259
+before, and the border stayed shut. Now it opens, and the app shows the picture with its
+borders. An ST has no blitter.
+
+## Where the time goes: SaboTagE
+
+On the badge (revision 4, 2026-12-30) this STE demo at 60 Hz needed 15.0 to 17.7 ms for a
+frame of 16.7 between 24 and 50 s after its start, and the sound had gaps. The PC has the
+same shape: 215 us a frame there, 108 in the light parts. So it is work, not the cache.
+callgrind on 60 frames of it:
+
+- The demo writes the palette all along each line, about 10,000 colours a frame. One write
+  went through nine functions, and they were 65% of the machine's work. The largest were
+  the place of the write in the line (14%), the note of the colour (13%) and
+  `m68k_get_reg()` (11%), which put the whole status register together for one bit, twice
+  for each access.
+- The repairs change nothing for the program: `mem.c` (a short way to the palette, the
+  supervisor bit by itself), `buspos.c` (the place worked out once for an instruction, not
+  for each word) and `st.c` (Timer B's check).
+
+| PC, us a frame | before | after |
+|---|---|---|
+| the start: TOS 1.62 looks for a hard disk | 216 | 182 |
+| SaboTagE, colours in every line | 209 to 220 | 129 to 140 |
+| its light parts | 107 | 106 |
+
+- The black screen before the demo costs so much because TOS 1.62 waits ten seconds for a
+  hard disk, in a loop of five instructions that reads the MFP and the 200 Hz counter: the
+  dearest kind of access here. It does no harm.
+- The long single frames, 38 to 138 ms, were the test's own: each of them falls in a 5 s
+  window with a `say` or a `shot` of the script, which wrote to the card in the machine's
+  task. The lines have a task of their own now. The frames of 20 to 37 ms while a demo
+  loads were reads of the card: an `.st` image is now read into PSRAM when it goes into
+  the drive (`floppy.c`). What the ST writes still goes to the card at once, so a save can
+  still be a long frame. `.stx` images are read from the card as before.
+- When the machine is still too slow, the sound gets slower and lower in place of gaps
+  (`frame/soundpace.h`): only below the ring's low mark (700 frames), where pictures are
+  left out already, by a quarter at most. The delay stays as it was. On the PC with a
+  model of the badge: 6% too slow for 5 s gave 86 gaps, now none.
+- Unchanged byte for byte: 43 ST demos (1,290 pictures), the six scripts with their sound,
+  and with the speed patches alone 23 STE demos (575 pictures).
+- FirST Love's costliest part (76 to 92 s) is 187 us a frame on the PC. By the numbers
+  above that is an estimated 14 to 16 ms of its 20 on the badge.
+
+`host/scripts/speed.txt` measures SaboTagE, FirST Love and Their Finest Hour on the badge
+in under three minutes: the `mark` lines in `record.txt`.
 
 ## Badge protocol
 
@@ -367,8 +414,13 @@ discarded sections only (0 bytes placed).
 - A whole Atari ST at 8 MHz (Musashi, esp32ste) takes 8.4 to 12.5 ms of a 20 ms frame on the P4 at 360 MHz with 41 KB of it in internal RAM. Source: NOTES.md "On the badge". Badge: yes. Belongs: performance.md.
 - "Disks" is a word: a search for "disk" and a letter took "Two Disks (Disk 1 of 2)" for disk S. Source: frame/disks.c find_number(). Badge: no. Belongs: storage-memory.md.
 
-- A register that the engine takes once a frame may count line by line on the machine. Log each write with its line and cycle before the repair: the log shows for which line a value is meant. Source: patches/esp32ste-video-line-registers.patch. Badge: no. Belongs: playtest.md.
+- A register that the engine takes once a frame may count line by line on the machine. Log each write with its line and cycle before the repair: the log shows for which line a value is meant. Source: patches/esp32ste-video.patch. Badge: no. Belongs: playtest.md.
 - To test one file of an emulator cycle by cycle, `#include` it in a test that supplies the CPU's clock itself, and run the same test on the unpatched file: it must fail there. Source: host/test_video.c. Badge: no. Belongs: playtest.md.
+- Before the search for slow frames in a game, look at which windows of the record have a line of the test itself in them: a note or a picture written by the game's task is a frame of 38 to 138 ms. Write them in a task of their own. Source: frame/badge.c note(), NOTES.md "Where the time goes". Badge: yes (found in a record). Belongs: playtest.md.
+- When the PC's time per frame has the same shape as the badge's, callgrind on 60 of those frames names the cause: here nine small functions for each palette write. valgrind's `--toggle-collect` on a wrapper of the frame function takes only those frames. Source: NOTES.md "Where the time goes". Badge: no. Belongs: performance.md.
+- An accessor that builds a whole register for one flag is a hot spot in Musashi: read `FLAG_S`, not `m68k_get_reg(M68K_REG_SR)`. Source: patches/esp32ste-mem.patch. Badge: no. Belongs: performance.md.
+- Sound of a machine that is too slow: stretch it by the ring's level below the low mark, with a largest step, in place of gaps; end the range above one block of the codec. A small model on the PC finds the wrong constants. Source: frame/soundpace.h, frame/test_soundpace.c. Badge: no. Belongs: audio.md.
+- Move an emulated pointer by a way (`mouse 0 10`), not by a key's time, where a script has to hit a line of text. Source: host/scripts/speed.txt. Badge: no. Belongs: playtest.md.
 - A change of one file of a component that is a submodule: patch a copy at configure time, take the original out of the target's SOURCES and put the copy in. With the same file name the linker fragments still match. Source: main/CMakeLists.txt. Badge: no. Belongs: scaffold/patching.md.
 
 ## For the port kit
