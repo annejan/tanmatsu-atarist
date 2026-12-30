@@ -1,0 +1,51 @@
+# Their Finest Hour (disk 1 and 2 in one zip, TOS 1.02) by the badge's keys
+# alone: from the list of files to a flying Spitfire.
+500 key down
++100 key enter
+9000 arrows mouse
++0 down left
++712 up left
++100 down up
++561 up up
++200 shot k1
++100 key spacel
++200 key spacel
++4000 shot k2
++100 down right
++1075 up right
++100 down down
++414 up down
++200 shot k3
++100 key spacel
++200 key spacel
++30000 shot k4
++0 say the game's menu
++100 key down 253
++400 key spacel
++4000 shot k5
++0 say the choice of the plane
++100 key spacel
++5400 shot k6
++0 key spacel
++11000 shot k7
++0 key spacel
++18000 shot k8
++0 say in the cockpit
++0 arrows mouse
++0 down right
++1500 shot k9
++0 up right
++500 key left 1500
++1600 down fn
++20 key j
++100 up fn
++100 shot j0
++10 arrows joystick
++0 down left
++2000 shot j1
++0 up left
++100 key spacel 500
++300 shot j2
++300 power
++100 shot j3
++100 end

@@ -1,0 +1,51 @@
+# The same as tfh-keys.txt with a USB gamepad alone.
+0 pad -
+500 pad d
++60 pad -
++100 pad a
++60 pad -
+9000 arrows mouse
++0 pad l
++712 pad -
++100 pad u
++561 pad -
++200 shot p1
++100 pad x
++60 pad -
++4000 shot p2
++100 pad r
++1075 pad -
++100 pad d
++414 pad -
++200 shot p3
++100 pad x
++60 pad -
++30000 shot p4
++0 say the game's menu
++100 pad d
++253 pad -
++400 pad a
++60 pad -
++4000 shot p5
++0 say the choice of the plane
++100 pad a
++60 pad -
++5400 shot p6
++0 pad a
++60 pad -
++11000 shot p7
++0 pad a
++60 pad -
++18000 shot p8
++0 say in the cockpit
++0 arrows mouse
++0 pad r
++1500 shot p9
++0 pad -
++500 rstick 20 128
++800 shot p10
++0 rstick 128 128
++100 pad h
++100 pad -
++200 shot p11
++100 end

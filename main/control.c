@@ -21,6 +21,11 @@
 enum { UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8 };  // the ST's joystick bits
 #define FIRE 0x80
 
+// A double click made for the player: down, up and down again, 3 frames each.
+// GEM wants the second press about a fifth of a second after the first,
+// which is quick for a thumb on a gamepad or on a space bar.
+#define DOUBLE_CLICK 9
+
 #define RELEASE BSP_INPUT_SCANCODE_RELEASE_MODIFIER
 #define LOGO    BSP_INPUT_SCANCODE_ESCAPED_LEFTMETA
 
@@ -35,6 +40,7 @@ static struct {
     int           mode;         // ARROWS_*
     int           hold_ms;      // how long the arrow keys have moved the mouse
     float         part[2];
+    int           twice;        // frames that a double click still takes
 
     bool       pad_in;
     uint32_t   pad;       // its buttons (gamepad_report_t) without those of pad_wait
@@ -42,7 +48,7 @@ static struct {
     uint32_t   pad_typed;  // buttons that hold a key of the ST: 1 Space, 2 Return
     uint8_t    dpad;
     uint8_t    lx, ly, rx, ry;
-    bool       pad_menu;
+    bool       pad_menu, pad_left;
     padmouse_t lstick, rstick;
 
     int     mouse_dx, mouse_dy;
@@ -199,6 +205,10 @@ uint32_t control_event(const bsp_input_event_t* event) {
     // The left bar is fire or the left mouse button, the right one the right
     // mouse button; what is neither types a space
     const bool button = (bar == 0 && c.mode != ARROWS_CURSOR) || (bar == 2 && c.mode == ARROWS_MOUSE);
+    if (down && bar == 0 && c.mode == ARROWS_MOUSE && (c.fn || c.logo)) {
+        c.twice = DOUBLE_CLICK;
+        return 0;
+    }
     if (down) c.space_typed[bar] = !button;
     c.space[bar] = down && button;
     st_key(ST_SPACE, (c.space_typed[bar] && down) || (c.pad_typed & 1));
@@ -246,11 +256,14 @@ uint32_t control_usb(const tpk_menu_usb_t* usb) {
         c.dpad             = 0;
         c.lx = c.ly = c.rx = c.ry = 128;
     }
-    // The buttons that type: bottom and left are fire (or the left mouse
-    // button), the right one is Space (or the right mouse button), the top
-    // one Return
+    // The bottom and the left button are fire, the right one Space, the top
+    // one Return. As a mouse: the left button, a double click, the right
+    // button and Return.
     const bool     mouse = c.mode == ARROWS_MOUSE;
-    const uint32_t typed = (((c.pad & pad_button(mouse ? "x" : "b")) != 0) ? 1u : 0u) | (((c.pad & pad_button("y")) != 0) ? 2u : 0u);
+    const bool     left  = (c.pad & pad_button("x")) != 0;
+    const uint32_t typed = (!mouse && (c.pad & pad_button("b")) ? 1u : 0u) | (c.pad & pad_button("y") ? 2u : 0u);
+    if (mouse && left && !c.pad_left) c.twice = DOUBLE_CLICK;
+    c.pad_left = left;
     if ((typed ^ c.pad_typed) & 1) st_key(ST_SPACE, (typed & 1) != 0);
     if ((typed ^ c.pad_typed) & 2) st_key(ST_RETURN, (typed & 2) != 0);
     c.pad_typed = typed;
@@ -345,6 +358,11 @@ void control_frame(control_t* out, int us, bool wide) {
         out->joystick |= dirs;
     }
 
+    if (c.twice > 0) {
+        c.twice--;
+        out->left = c.twice / 3 != 1;
+    }
+
     out->dx += c.mouse_dx;
     out->dy += c.mouse_dy;
     if ((c.mouse | c.mouse_tap) & 1) out->left = true;
@@ -361,6 +379,7 @@ void control_release(void) {
     c.fn = c.logo = false;
     c.arrows      = 0;
     c.hold_ms     = 0;
+    c.twice       = 0;
     c.pad = c.pad_typed = 0;
     c.mouse = c.mouse_tap = 0;
     c.mouse_dx = c.mouse_dy = 0;

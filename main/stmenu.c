@@ -59,6 +59,7 @@ const tpk_key_row_t stmenu_keys[] = {
     {"Mouse", "Fn+J, then the arrow keys", "Right stick"},
     {"Left button", "Left space bar", "Right shoulder"},
     {"Right button", "Right space bar", "Left shoulder"},
+    {"Double click", "Fn+left space bar", "Left button, as a mouse"},
     {"Space, Return", "Middle bar, Enter", "Right button, top button"},
     {"F7 to F10", "Fn+F1 to F4", "Menu, Press a key"},
     {"Help, Undo, Home", "Fn+Tab, Fn+U, Fn+H", "Menu, Press a key"},
