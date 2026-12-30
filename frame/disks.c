@@ -51,7 +51,8 @@ static bool find_number(const char* name, size_t* from, size_t* to, int* number)
                 int n = 0;
                 for (; isdigit((unsigned char)name[k]) && n < 100; k++) n = 10 * n + (name[k] - '0');
                 *number = n;
-            } else if (isalpha((unsigned char)name[k]) && !isalnum((unsigned char)name[k + 1])) {
+            } else if (isalpha((unsigned char)name[k]) && !isalnum((unsigned char)name[k + 1]) &&
+                       !(k == i + 4 && tolower((unsigned char)name[k]) == 's')) {  // ("Disks" is a word)
                 *number = toupper((unsigned char)name[k++]) - 'A' + 1;
             } else {
                 continue;

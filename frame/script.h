@@ -9,6 +9,7 @@
 // happens then ("#" begins a remark):
 //   key <name> [ms]       a key of the badge pressed and let go (60 ms)
 //   down <name>, up <name>
+//   type <text>           the keys for it, 120 ms each (no "#")
 //   power                 the power button
 //   pad [buttons]         the gamepad with these buttons held: u d l r a b x y
 //                         L R (shoulders) s(elect) S(tart) h(ome); "-": none

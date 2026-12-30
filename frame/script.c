@@ -112,8 +112,13 @@ static const struct {
     {"fn", 0x55, BSP_INPUT_NAVIGATION_KEY_NONE},
     {"logo", 0xE05B, BSP_INPUT_NAVIGATION_KEY_SUPER},
     {"shift", 0x2A, BSP_INPUT_NAVIGATION_KEY_NONE},
+    {"ctrl", 0x1D, BSP_INPUT_NAVIGATION_KEY_NONE},
     {"f1", 0x3B, BSP_INPUT_NAVIGATION_KEY_F1},
     {"f2", 0x3C, BSP_INPUT_NAVIGATION_KEY_F2},
+    {"f3", 0x3D, BSP_INPUT_NAVIGATION_KEY_F3},
+    {"f4", 0x3E, BSP_INPUT_NAVIGATION_KEY_F4},
+    {"f5", 0x3F, BSP_INPUT_NAVIGATION_KEY_F5},
+    {"f6", 0x40, BSP_INPUT_NAVIGATION_KEY_F6},
     {"f12", 0x58, BSP_INPUT_NAVIGATION_KEY_F12},
     {"volup", 0, BSP_INPUT_NAVIGATION_KEY_VOLUME_UP},
     {"voldown", 0, BSP_INPUT_NAVIGATION_KEY_VOLUME_DOWN},
@@ -184,6 +189,26 @@ static void pad(const char* buttons) {
     }
 }
 
+// The keys for a text, eight a second
+static void type(uint32_t at, const char* text) {
+    static const char with_shift[] = "!@#$%^&*()_+{}:\"~|<>?", without[] = "1234567890-=[];'`\\,./";
+    for (; *text != '\0'; text++, at += 120) {
+        char        what[24];
+        char        ch    = *text;
+        const char* sign  = strchr(with_shift, ch);
+        const bool  shift = sign != NULL || (ch >= 'A' && ch <= 'Z');
+        if (sign != NULL) {
+            ch = without[sign - with_shift];
+        } else if (shift) {
+            ch = (char)(ch - 'A' + 'a');
+        }
+        snprintf(what, sizeof(what), ch == ' ' ? "key spacem 50" : "key %c 50", ch);
+        if (shift) add_step(at, "down shift");
+        add_step(at + 20, what);
+        if (shift) add_step(at + 80, "up shift");
+    }
+}
+
 static void step(const step_t* s) {
     const char* w     = s->what;
     char        a[60] = "", b[60] = "";
@@ -197,6 +222,8 @@ static void step(const step_t* s) {
         key(a, true);
     } else if (sscanf(w, "up %59s", a) == 1) {
         key(a, false);
+    } else if (strncmp(w, "type ", 5) == 0) {
+        type(s->at, w + 5);
     } else if (strncmp(w, "power", 5) == 0) {
         bsp_input_event_t e = {.type = INPUT_EVENT_TYPE_ACTION};
         e.args_action.type  = BSP_INPUT_ACTION_TYPE_POWER_BUTTON;

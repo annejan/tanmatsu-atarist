@@ -94,12 +94,14 @@ with tempfile.TemporaryDirectory() as d:
     side = d / "files"
     side.mkdir()
     for name in ("Elite.st", "Epic Disk 1.st", "Epic Disk 2.st", "Epic Disk 10.st", "Epic II Disk 2.st", "Rick_disk_a.msa",
+                 "Two Disks (Disk 1 of 2).st", "Two Disks (Disk 2 of 2).st",
                  "Rick_disk_b.msa", ".Epic Disk 3.st", "Diskette.st", "Sidewinder 2.st"):
         raw = data("words", 368640)
         (side / name).write_bytes(msa(raw, 9, 1, 80) if name.endswith("msa") else raw)
     check("set of 3", run("set", side / "Epic Disk 2.st"),
           ["Epic|3|1", "Epic Disk 1.st||ok", "Epic Disk 2.st||ok", "Epic Disk 10.st||ok"])
     check("set by letter", run("set", side / "Rick_disk_a.msa")[0], "Rick|2|0")
+    check("the word disks", run("set", side / "Two Disks (Disk 2 of 2).st")[0], "Two Disks|2|1")
     check("alone", run("set", side / "Elite.st")[0], "Elite|1|0")
     check("no number", run("set", side / "Diskette.st")[0], "Diskette|1|0")
     check("side of a word", run("set", side / "Sidewinder 2.st")[0], "Sidewinder 2|1|0")
