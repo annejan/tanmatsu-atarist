@@ -407,7 +407,8 @@ A short click of the mouse in such a gap over 250 ms is still lost: the kit's me
 
 ## Release 0.1.0
 
-The code is that of test build 6 and one change: the menu comes first when the card has nothing to choose ("EmuTOS", above).
+The code is that of test build 6 and two changes: the menu comes first when the card has nothing to choose ("EmuTOS", above),
+and short presses of the gamepad are kept ("Short presses of the gamepad", above).
 The six scripts give the same 50 pictures as test build 6 on the PC. Not on a badge before the release: this build,
 EmuTOS, a gamepad, a mouse, a USB keyboard, black and white, medium resolution, saving on a disk. `.stx` files were not tried
 anywhere.
@@ -432,7 +433,8 @@ What must be public before the tag: nothing but this repository. Its submodules 
 | release 4, 2026-12-30 | 1,462,016 bytes | c1a5931, never on a badge |
 | test 5, 2026-12-30 | 1,476,656 bytes | 3d4753b (branch `ste-line-registers`), never on a badge |
 | test 6, 2026-12-30 | 1,478,192 bytes | 4cd053e (the same branch), on the badge: "On the badge", test build 6 |
-| release 0.1.0, 2026-12-30 | 1,463,280 bytes, 23 pages | 9f0a2d8, built in a new clone with its submodules from GitHub, never on a badge |
+| release 0.1.0, 2026-12-30 | 1,463,280 bytes, 23 pages | 9f0a2d8, built in a new clone with its submodules from GitHub, never on a badge; replaced by the next |
+| release 0.1.0, second build, 2026-12-30 | 1,465,248 bytes, 23 pages | a90e8a3 (short presses of the gamepad), built in the same way, never on a badge |
 
 All pass `tools/check-page-tail.py` and `tools/check-softfloat.sh`. Of the
 size, the 68000's instructions are 886 KB. Internal RAM: 123 KB of code (41 KB of it
