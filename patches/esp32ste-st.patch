@@ -1,0 +1,21 @@
+SPDX-FileCopyrightText: 2026 Robert Lucencic
+SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+SPDX-License-Identifier: MIT
+
+For components/atari_st/st.c of esp32ste. The build patches a copy.
+
+A read of the MFP before the line's first possible Timer B event does not ask where the
+line's display ends. Nothing changes for the program.
+
+--- a/components/atari_st/st.c
++++ b/components/atari_st/st.c
+@@ -811,6 +811,9 @@
+     if (s_tb_fired || !st.cpu_running || st.monitor == ST_MONITOR_MONO || !video_line_fetches()) {
+         return;
+     }
++    if (st_access_cycle_in_line() + MFP_READ_DATA < s_de_ends[0] + TIMER_B_DELAY) {
++        return;                             /* (before the first that can be: most reads of a program that waits) */
++    }
+     int end = video_de_end();
+     if (end < 0) {
+         return;

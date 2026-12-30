@@ -61,25 +61,29 @@ if(APP_TEST OR APP_RELEASE)
 	target_compile_definitions(${crashlog} PRIVATE LOG_LOCAL_LEVEL=ESP_LOG_WARN)
 endif()
 
-# The engine's video.c with our change: a patched copy takes its place, the
-# submodule stays as it is. A patch that does not fit stops the build.
+# The engine's files with our changes: a patched copy takes the place of each, the
+# submodule stays as it is. A patch that does not fit stops the build. The copies
+# keep their names, so linker.lf holds for them.
 if(NOT CMAKE_BUILD_EARLY_EXPANSION)
-	set(patch_file ${CMAKE_CURRENT_LIST_DIR}/../patches/esp32ste-video-line-registers.patch)
 	idf_component_get_property(engine atari_st COMPONENT_LIB)
 	idf_component_get_property(engine_dir atari_st COMPONENT_DIR)
-	set(patched ${CMAKE_BINARY_DIR}/engine/video.c)
-	file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/engine)
-	execute_process(
-		COMMAND patch --quiet --fuzz=0 --no-backup-if-mismatch -o ${patched}.new ${engine_dir}/video.c ${patch_file}
-		RESULT_VARIABLE patch_failed)
-	if(patch_failed)
-		message(FATAL_ERROR "${patch_file} does not fit the engine's video.c")
-	endif()
-	configure_file(${patched}.new ${patched} COPYONLY)
-	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${patch_file} ${engine_dir}/video.c)
 	get_target_property(engine_sources ${engine} SOURCES)
-	list(FILTER engine_sources EXCLUDE REGEX "(^|/)video\\.c$")
-	set_property(TARGET ${engine} PROPERTY SOURCES ${engine_sources} ${patched})
+	file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/engine)
+	foreach(name IN ITEMS blitter buspos floppy mem st video)
+		set(patch_file ${CMAKE_CURRENT_LIST_DIR}/../patches/esp32ste-${name}.patch)
+		set(patched ${CMAKE_BINARY_DIR}/engine/${name}.c)
+		execute_process(
+			COMMAND patch --quiet --fuzz=0 --no-backup-if-mismatch -o ${patched}.new ${engine_dir}/${name}.c ${patch_file}
+			RESULT_VARIABLE patch_failed)
+		if(patch_failed)
+			message(FATAL_ERROR "${patch_file} does not fit the engine's ${name}.c")
+		endif()
+		configure_file(${patched}.new ${patched} COPYONLY)
+		set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${patch_file} ${engine_dir}/${name}.c)
+		list(FILTER engine_sources EXCLUDE REGEX "(^|/)${name}\\.c$")
+		list(APPEND engine_sources ${patched})
+	endforeach()
+	set_property(TARGET ${engine} PROPERTY SOURCES ${engine_sources})
 endif()
 
 if(APP_PAD GREATER 0)

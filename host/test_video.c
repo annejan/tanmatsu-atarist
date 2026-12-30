@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 //
 // The STE's fine scroll ($FF8265) and line offset ($FF820F) line by line: the
-// engine's video.c (a copy with patches/esp32ste-video-line-registers.patch) gets
+// engine's video.c (a copy with patches/esp32ste-video.patch) gets
 // writes at a line and a cycle, and each line of the picture has to come from the
 // address and with the scroll that a real STE has there. The CPU, which would say
 // at which cycle it writes, is this file.

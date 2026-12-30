@@ -1,0 +1,47 @@
+SPDX-FileCopyrightText: 2026 Robert Lucencic
+SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+SPDX-License-Identifier: MIT
+
+For components/atari_st/buspos.c of esp32ste. The build patches a copy.
+
+The place of an instruction's first write is worked out once, not for each word of a
+MOVEM or a long MOVE. Nothing changes for the program.
+
+--- a/components/atari_st/buspos.c
++++ b/components/atari_st/buspos.c
+@@ -104,6 +104,7 @@
+ {
+     static uint32_t last_ppc, last_word, last_line;
+     static int last_start = -1, words_before;
++    static int first = -1;                  /* the instruction's first write, -1: not worked out */
+     int c = st.cycle_in_line;
+     if (st.cpu_running) {
+         uint32_t ppc = REG_PPC;
+@@ -115,6 +116,7 @@
+             last_line = line;
+             last_word = a & ~1u;
+             words_before = 0;
++            first = -1;
+         } else if ((a & ~1u) != last_word) {
+             last_word = a & ~1u;
+             words_before++;
+@@ -122,6 +124,9 @@
+         if (!need) {
+             return 0;
+         }
++        if (first >= 0) {                   /* (MOVEM, MOVE.L: the next words 4 cycles on) */
++            return to_bus(first + words_before * 4);
++        }
+         uint32_t words = ((REG_PC - ppc) & 0xFFFFFF) / 2;
+         unsigned ir = REG_IR;
+         int before = words >= 1 && words <= 5 ? words - 1 : 0;
+@@ -136,7 +141,8 @@
+         } else if ((ir & 0xFB80) != 0x4880) {
+             before += ((ir >> 6) & 3) == 2 ? 3 : 2;         /* read-modify-write: reads, prefetch */
+         }
+-        c = start + (before + words_before) * 4;
++        first = start + before * 4;
++        c = first + words_before * 4;
+     }
+     return to_bus(c);
+ }

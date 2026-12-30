@@ -1,0 +1,42 @@
+SPDX-FileCopyrightText: 2026 Robert Lucencic
+SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+SPDX-License-Identifier: MIT
+
+For components/atari_st/floppy.c of esp32ste. The build patches a copy.
+
+A disk image (.st) is read into memory when it goes into the drive. A read of the card in
+the middle of a frame can take longer than the frame. What the ST writes still goes to the
+file at once. Without the memory the file serves as before.
+
+--- a/components/atari_st/floppy.c
++++ b/components/atari_st/floppy.c
+@@ -214,6 +214,18 @@
+         d->file = NULL;
+         return false;
+     }
++    /* The image in memory too: a read of the card in the middle of a frame
++     * can take longer than the frame. Without the room the file serves
++     */
++    size_t bytes = (size_t)d->tracks * d->sides * d->spt * SECTOR;
++    d->data = calloc(1, bytes);
++    if (d->data) {
++        size_t there = (size_t)size < bytes ? (size_t)size : bytes;
++        if (fseek(d->file, 0, SEEK_SET) != 0 || fread(d->data, 1, there, d->file) != there) {
++            free(d->data);
++            d->data = NULL;
++        }
++    }
+     return true;
+ }
+ 
+@@ -1004,7 +1016,9 @@
+     }
+     if (d->data) {
+         memcpy(d->data + off, buf, SECTOR);
+-        return true;
++        if (d->file == NULL) {
++            return true;
++        }
+     }
+     if (d->msa) {
+         d->msa_dirty = true;

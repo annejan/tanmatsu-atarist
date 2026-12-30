@@ -1,0 +1,65 @@
+SPDX-FileCopyrightText: 2026 Robert Lucencic
+SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+SPDX-License-Identifier: MIT
+
+For components/atari_st/mem.c of esp32ste. The build patches a copy.
+
+The way to the palette registers is short, and the supervisor bit is read by itself.
+A raster picture writes 10,000 colours a frame: SaboTagE took 17 ms of 16.7 for a frame
+on the badge. Nothing changes for the program.
+
+--- a/components/atari_st/mem.c
++++ b/components/atari_st/mem.c
+@@ -27,6 +27,29 @@
+ #include "m68kcpu.h"                        /* (the 16 MHz Mega STE's accesses: Musashi's PC and cycles) */
+ #pragma GCC diagnostic pop
+ 
++#ifndef ST_TT
++/* The status register's S bit by itself: m68k_get_reg() puts the whole
++ * register together, for every access to the I/O area and the low memory
++ */
++#define st_supervisor() (FLAG_S != 0)
++
++/* A program's word to a palette register, the slow way's steps that count for
++ * it: a raster picture writes 10000 of them a frame. No wait states there;
++ * CLR and the others that read first, a user program's bus error and a shared
++ * blit's count go the slow way
++ */
++static inline bool palette_direct(uint32_t a)
++{
++    if (a - 0xFF8240 >= 0x20 || !FLAG_S || st.counting) {
++        return false;
++    }
++    unsigned ir = REG_IR;                   /* (MOVEM and MOVE, which these are, don't read first) */
++    return (ir & 0xFB80) == 0x4880 || ir - 0x1000 < 0x3000 || !st_cpu_reads_first();
++}
++#else
++#define palette_direct(a) false
++#endif
++
+ #define LOW_MEM_END     0x800
+ #define RAM_SPACE_END   0x400000
+ #define CART_START      0xFA0000
+@@ -772,6 +795,10 @@
+         return;
+     }
+ #endif
++    if (palette_direct(a)) {
++        video_palette_write16(a, v);
++        return;
++    }
+     slow_write16(a, v);
+ }
+ 
+@@ -798,6 +825,11 @@
+         return;
+     }
+ #endif
++    if (palette_direct(a) && a < 0xFF825E) {
++        video_palette_write16(a, v >> 16);
++        video_palette_write16(a + 2, v & 0xFFFF);
++        return;
++    }
+     slow_write16(a, v >> 16);
+     slow_write16(ADDR_NEXT(a + 2), v & 0xFFFF);
+ }

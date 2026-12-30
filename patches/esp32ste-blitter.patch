@@ -1,0 +1,20 @@
+SPDX-FileCopyrightText: 2026 Robert Lucencic
+SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+SPDX-License-Identifier: MIT
+
+For components/atari_st/blitter.c of esp32ste. The build patches a copy.
+
+The blitter's turn on the bus costs 8 cycles more: 4 to take the bus and 4 to give it back,
+as in Hatari (src/blitter.c, Blitter_BusArbitration()). Demos with a blit in every line lost
+8 cycles a line and missed the borders. An ST has no blitter.
+
+--- a/components/atari_st/blitter.c
++++ b/components/atari_st/blitter.c
+@@ -119,6 +119,7 @@
+  */
+ static void turn(bool hog)
+ {
++    st_cpu_wait(8);                         /* (the bus given to the blitter and back, 4 each) */
+     uint32_t n = hog || s_left < TURN_ACCESSES ? s_left : TURN_ACCESSES;
+     if (st.megaste16) {
+         st_megaste_cache_flush();           /* (the blitter has the bus: the Mega STE's cache flushed) */
