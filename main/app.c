@@ -161,7 +161,7 @@ static gamemenu_did_t run(void) {
         if (commands & (CMD_MENU | CMD_MENU_PAD)) {
             plat_sound(false);
             control_release();
-            st_ikbd_joystick(1, 0);
+            machine_joystick(0);
             st_ikbd_mouse(0, 0, false, false);
             tpk_menu_device(commands & CMD_MENU_PAD ? TPK_PAD : TPK_KEYS);
             const gamemenu_did_t did = gamemenu_run(&host.menu);
@@ -197,8 +197,7 @@ static gamemenu_did_t run(void) {
         control_arrows(arrows);
         control_t in;
         control_frame(&in, 1000000 / hz, status.w >= 640);
-        // Joystick 1: port 0 is the mouse's
-        st_ikbd_joystick(1, in.joystick);
+        machine_joystick(in.joystick);
         st_ikbd_mouse(in.dx, in.dy, in.left, in.right);
 
         st_run_frame();

@@ -167,10 +167,52 @@ With TOS 1.02 (UK) and the scripts in `host/scripts`:
   (`medium.txt`).
 - A new folder on disk A is there after a restart of the app; "Original
   disks" throws it away (`save.txt`).
-- `make -C host test`: 71 checks of the zip and disk code.
+- `make -C host test`: 72 checks of the zip and disk code, the badge's picture
+  code, and 8 checks of the keyboard processor (below).
 
 Not checked: an STE in this app (only EmuTOS fits it here, and that was in
 the engine's own harness), `.stx` files, sound by ear.
+
+## The keyboard processor
+
+A test of 71 demo sets on the PC (2026-12-30) found two faults. Both were
+checked against the engine's `acia.c` and against Hatari's `src/ikbd.c`:
+
+1. The app told the engine the stick's state in every frame, and the engine sends
+   a packet ($FF, state) for each call. The real processor speaks only when the stick
+   changes. A program that reads the keyboard by itself took the packets for keys.
+   Now `machine_joystick()` passes on changes only. A stick that is held is said
+   again after "report joystick events" ($14) and after a reset ($80 $01), as in
+   Hatari, after the menu, and when the machine starts. For $16 the engine keeps
+   the state itself.
+2. After "pause output" ($13) the engine waits for "resume" ($11). In the real one
+   any command starts the output again. `__wrap_acia_write()` in `main/machine.c`
+   does that; the engine is unchanged.
+
+`host/test_keyboard.py` starts the ST with a small ROM of its own, so it needs no
+TOS, and compares each byte that the ST gets. Without repair 1 all 8 checks fail,
+without repair 2 the check "pause" fails. Sending changes only, without the rules
+for a held stick, fails three. Cuddly Demos, The Union Demo, Glokzilla, Suretrip II
+and JAPAN react to keys now on the PC; Their Finest Hour still flies by keys and
+by gamepad.
+
+**For the engine's author** (not sent): fault 2; "joystick monitoring" ($17), "fire
+button monitoring" ($18) and "joystick as cursor keys" ($19) are ignored; a reset
+and $14 do not report a stick that is held.
+
+**Demos that still fail** (the list is the test's, the causes are guesses; nothing
+was repaired):
+
+- Picture timing: Dark Side of the Spoon (ULM, 1991), two of three frames are
+  noise, its full-screen sync fails.
+- Crash or black: warptYMe (YM Rockerz, 2006), bombs after two minutes; Outline
+  2007 invite (tSCc), black at 60 Hz; STreet Art, black after 60 s from the AUTO
+  folder, but it works from the desktop.
+- Menu without a reaction: Froggies over the fence (Overlanders, 1993), its
+  pointer does not move although the mouse's packets are sent.
+- "By the program" chooses the joystick for programs with a keyboard handler of
+  their own. Mindbomb and The B.I.G. Demo want the cursor keys, Froggies the mouse.
+- 23 demos need an STE, and there is no TOS for one here.
 
 ## Badge protocol
 
@@ -258,6 +300,9 @@ discarded sections only (0 bytes placed).
 - Whether an ST program wants the mouse or the joystick can be read from what it told the keyboard processor, so the arrow keys can follow it. Source: main/machine.c machine_mouse_wanted(). Badge: no. Belongs: input.md.
 - A free ROM (EmuTOS, AltirraOS) can come as an `assets` file beside the app: no AppFS room, and its licence stays apart. Look in /sd/apps/<slug> and /int/apps/<slug>, after the player's own folder. Source: main/app.c find_tos(). Badge: no. Belongs: release.md.
 - Emulated floppies: write to a copy on the card, never to the player's file, and give the menu one row that throws the copies away. Source: frame/disks.c. Badge: no. Belongs: storage-memory.md.
+- An emulator's input call may send a message to the machine each time. Call it on a change only, and look up when the real chip repeats a state (after a reset, after a mode command). Source: main/machine.c machine_joystick(), host/test_keyboard.py. Badge: no. Belongs: input.md.
+- A ROM of 100 bytes made by the test shows what a chip sends, without any file of the owner's. Source: host/test_keyboard.py. Badge: no. Belongs: playtest.md.
+- Many demos in a row are a cheap test of an emulator: 71 sets found two faults that one game did not show. Source: NOTES.md "The keyboard processor". Badge: no. Belongs: playtest.md.
 - A PC build with its own display code cannot show a fault of the badge's display code. Compile the badge's file on the PC too, with stub headers and a display that knows the line length of each buffer and keeps the kit's rule for "busy"; `--gc-sections` drops what the test does not call. Source: frame/test_badge.c (90be436, 1d13c9b). Badge: yes. Belongs: playtest.md.
 - `tpk_display_picture_busy(NULL)` is true while the panel is idle: a list of offered buffers that starts with NULL waits for ever. Ask for NULL first. Source: frame/badge.c plat_picture() (1d13c9b). Badge: yes. Belongs: performance.md.
 - A test script that moves an emulated pointer by holding a key for so many milliseconds hits its icon on the PC and misses on the badge (10 of 320 pixels after 1 s). Count the machine's frames, or move to a place. Source: host/scripts/tfh-keys.txt, NOTES.md "On the badge". Badge: yes. Belongs: playtest.md.

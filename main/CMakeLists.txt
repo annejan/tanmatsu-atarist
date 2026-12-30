@@ -69,4 +69,6 @@ target_link_libraries(${COMPONENT_LIB} INTERFACE
 	# entry.c runs before ESP-IDF's own start-up code.
 	"-Wl,-e,frame_call_start_cpu0" "-Wl,-u,frame_call_start_cpu0"
 	# Musashi's FPU, and SoftFloat with it, stays out: machine.c.
-	"-Wl,--wrap=m68040_fpu_op0" "-Wl,--wrap=m68040_fpu_op1")
+	"-Wl,--wrap=m68040_fpu_op0" "-Wl,--wrap=m68040_fpu_op1"
+	# The keyboard processor's rules that the engine lacks: machine.c.
+	"-Wl,--wrap=acia_write")

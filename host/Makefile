@@ -3,7 +3,7 @@
 #
 # The app on the PC: main/'s own files, the engine and the port kit's menu.
 #   make -j2                 build/atarist-host and build/test_disks
-#   make test                the tests of the zip reader, the disks and the badge's picture code
+#   make test                the tests of the zip reader, the disks, the badge's picture code and the keyboard
 #   make run CARD=<folder> SCRIPT=scripts/x.txt SHOTS=<folder>
 # The BSP's and hid-host's headers come from a badge build's
 # managed_components (run "make build DEVICE=tanmatsu" once), or MANAGED=.
@@ -38,8 +38,12 @@ OBJ     := $(APP:%.c=$(BUILD)/app/%.o) $(FRM:%.c=$(BUILD)/frame/%.o) $(MENU:%.c=
 
 all: $(BUILD)/atarist-host $(BUILD)/test_disks
 
+WRAP    := -Wl,--gc-sections,--wrap=m68040_fpu_op0,--wrap=m68040_fpu_op1,--wrap=acia_write
 $(BUILD)/atarist-host: $(OBJ)
-	$(CC) $(CFLAGS) -Wl,--gc-sections,--wrap=m68040_fpu_op0,--wrap=m68040_fpu_op1 $^ -lm -o $@
+	$(CC) $(CFLAGS) $(WRAP) $^ -lm -o $@
+# The same app, and it logs each byte from and to the keyboard processor
+$(BUILD)/atarist-ikbdlog: $(OBJ) ikbdlog.c
+	$(CC) $(CFLAGS) $(WARN) $(WRAP) $^ -lm -o $@
 $(BUILD)/test_disks: $(FRAME)/test_disks.c $(FRAME)/zip.c $(FRAME)/disks.c $(FRAME)/zip.h $(FRAME)/disks.h
 	@mkdir -p $(BUILD)
 	$(CC) -O1 -g $(WARN) -fsanitize=address,undefined -I$(ROOT)/main -I$(FRAME) $(filter %.c,$^) -o $@
@@ -81,7 +85,8 @@ $(BUILD)/test_badge: $(FRAME)/test_badge.c $(FRAME)/badge.c $(wildcard $(FRAME)/
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(WARN) $(BADGE_INC) $< -Wl,--gc-sections -o $@
 
-test: $(BUILD)/test_disks $(BUILD)/test_badge
+test: $(BUILD)/test_disks $(BUILD)/test_badge $(BUILD)/atarist-ikbdlog
+	python3 -I test_keyboard.py $(BUILD)/atarist-ikbdlog $(BUILD)/keyboard
 	$(BUILD)/test_badge
 	python3 -I $(FRAME)/test_disks.py $(BUILD)/test_disks
 

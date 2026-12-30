@@ -113,6 +113,12 @@ bool machine_can_all(const tos_t* list, int count) {
 
 // ---- Starting -----------------------------------------------------------------
 
+// Joystick 1: port 0 is the mouse's
+static struct {
+    uint8_t state;
+    bool    again;  // a stick that is held has to be reported once more
+} joystick;
+
 const char* machine_start(int machine, bool mono, const tos_t* tos) {
     static uint8_t *ram, *image, *rom;
     static void*    tables;
@@ -149,6 +155,7 @@ const char* machine_start(int machine, bool mono, const tos_t* tos) {
         .model            = machines[machine].model,
     };
     st_audio_enable(true);
+    joystick.again = true;
     if (!st_init(&config)) return "The ST does not start with this TOS";
     plat_log("%s, %s, TOS %s, %s", machines[machine].name, mono ? "mono" : "colour", tos->label, tos->path);
     return NULL;
@@ -163,6 +170,40 @@ bool machine_mouse_wanted(void) {
     // desktop, which has the mouse from there
     const uint32_t handler = (uint32_t)st_peek16(0x118) << 16 | st_peek16(0x11A);
     return (handler & 0xFFFFFF) >= 0xE00000;
+}
+
+// ---- The keyboard processor -------------------------------------------------------
+
+// The engine sends a packet for each call, and a program that reads the
+// keyboard by itself takes the packet for a key. The real processor is silent
+// until the stick moves.
+void machine_joystick(uint8_t state) {
+    const bool again = joystick.again && state != 0;
+    joystick.again   = false;
+    if (state == joystick.state && !again) return;
+    joystick.state = state;
+    st_ikbd_joystick(1, state);
+}
+
+// The linker puts this before the engine's acia_write() (--wrap,
+// CMakeLists.txt), for two rules of the real processor that the engine lacks:
+// - After "pause output" ($13) any command starts the output again, not only
+//   "resume" ($11). The first byte after the pause is always a new command.
+// - "Report joystick events" ($14) and a reset ($80 $01) forget the stick's
+//   state, so one that is held is reported again. (A $14 can also be a number in
+//   some other command. Then the stick's true state is sent once too often.)
+void __real_acia_write(uint32_t address, uint8_t value);
+void __wrap_acia_write(uint32_t address, uint8_t value);
+void __wrap_acia_write(uint32_t address, uint8_t value) {
+    static uint8_t before;
+    if ((address & 7) == 2) {  // the keyboard's data register
+        st_ikbd_status_t ikbd;
+        st_get_ikbd_status(&ikbd);
+        if (ikbd.paused) __real_acia_write(address, 0x11);
+        if (value == 0x14 || (before == 0x80 && value == 0x01)) joystick.again = true;
+        before = value;
+    }
+    __real_acia_write(address, value);
 }
 
 // The engine asks this for the free space of a folder as a hard disk: there

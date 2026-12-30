@@ -45,3 +45,8 @@ const char* machine_start(int machine, bool mono, const tos_t* tos);
 // Whether the program that runs now has use for the mouse. False: it reads
 // the joystick, as far as the ST's state tells.
 bool machine_mouse_wanted(void);
+
+// The joystick, once a frame (st_ikbd_joystick()'s bits). The ST hears of it only
+// when it changed, or when its program asked the keyboard processor to begin
+// anew.
+void machine_joystick(uint8_t state);
