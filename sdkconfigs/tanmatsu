@@ -75,3 +75,6 @@ CONFIG_M68K_FAULT_ADDRESS=y
 CONFIG_M68K_DIVIDE_TIMING=y
 # No debugger over the network.
 CONFIG_EMUDBG=n
+
+# ESP-IDF 6 keeps FreeRTOS in flash; the ST calls it every frame.
+CONFIG_FREERTOS_IN_IRAM=y

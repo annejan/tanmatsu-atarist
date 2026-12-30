@@ -2,7 +2,8 @@
 # work copy, then with the original disks: with the USB mouse
 500 key down
 +100 key enter
-9000 mouse -125 -70
+800 frames 415
++0 mouse -125 -70
 +100 button l down
 +60 button l up
 +100 button l down

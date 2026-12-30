@@ -31,6 +31,8 @@ idf_component_register(
 		tpk_crashlog
 		tpk_heartbeat
 		tpk_menu
+	LDFRAGMENTS
+		"linker.lf"
 	INCLUDE_DIRS
 		"."
 )
@@ -40,6 +42,13 @@ endif()
 if(AST_RELEASE)
 	# Only warnings, and only in the start after a crash: main.c.
 	target_compile_definitions(${COMPONENT_LIB} PRIVATE AST_RELEASE=1 LOG_LOCAL_LEVEL=ESP_LOG_WARN)
+endif()
+if(AST_TEST)
+	# The heartbeat's line, and what the machine says about its disks.
+	foreach(name tpk_heartbeat atari_st)
+		idf_component_get_property(lib ${name} COMPONENT_LIB)
+		target_compile_definitions(${lib} PRIVATE LOG_LOCAL_LEVEL=ESP_LOG_INFO)
+	endforeach()
 endif()
 if(AST_TEST OR AST_RELEASE)
 	# The report of a crash, with the log of all other components left out.

@@ -88,6 +88,8 @@ void app_main(void) {
         return;
     }
     const bool card = mount_sd_card();
+    // An app that is installed inside has its own files here (plat_app_folder())
+    if (bsp_storage_mount(BSP_STORAGE_TYPE_INTERNAL, "/int") != ESP_OK) ESP_LOGW(TAG, "No internal storage");
     if (card) {
         mkdir(BADGE_FOLDER, 0777);
 #ifdef AST_RELEASE

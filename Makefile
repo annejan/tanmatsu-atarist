@@ -82,6 +82,7 @@ check-sdk:
 build: check-sdk
 	source "$(IDF_SOURCE)" >/dev/null && idf.py $(IDF_PARAMS) build
 	python3 -I tools/check-page-tail.py $(BUILD)/application.bin
+	tools/check-softfloat.sh $(BUILD)
 
 .PHONY: reconfigure
 reconfigure: check-sdk

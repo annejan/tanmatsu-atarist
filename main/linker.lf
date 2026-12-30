@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-License-Identifier: MIT
+#
+# What runs for every instruction or every line of the ST's picture is in
+# internal RAM, 65 KB of it. The badge's flash is slow to read again after a
+# cache miss, and the ST's memory streams through the same cache. The 68000's
+# instructions themselves (886 KB) stay in flash.
+[mapping:atarist_machine]
+archive: libatari_st.a
+entries:
+    st (noflash)
+    mem (noflash)
+    io (noflash)
+    mfp (noflash)
+    video (noflash)
+    psg (noflash)
+    audio (noflash)
+    buspos (noflash)
+
+[mapping:atarist_cpu]
+archive: libmusashi.a
+entries:
+    m68kcpu (noflash)

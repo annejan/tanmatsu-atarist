@@ -2,7 +2,8 @@
 # alone: from the list of files to a flying Spitfire.
 500 key down
 +100 key enter
-9000 arrows mouse
+800 frames 415
++0 arrows mouse
 +0 down left
 +712 up left
 +100 down up

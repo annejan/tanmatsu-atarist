@@ -20,7 +20,7 @@ typedef struct {
 
 static step_t*           steps;
 static int               step_count, step_at;
-static uint32_t          now;
+static uint32_t          now, held;
 static bsp_input_event_t events[64];
 static unsigned          event_in, event_out;
 static tpk_menu_usb_t    usb;
@@ -245,10 +245,31 @@ static void step(const step_t* s) {
     }
 }
 
+// Whether the next step is "frames" and the ST is not that far. The script's
+// clock stands still for as long.
+static bool holding(uint32_t ms) {
+    static uint32_t from;
+    unsigned        n;
+    app_status_t    s;
+    if (sscanf(steps[step_at].what, "frames %u", &n) != 1) return false;
+    app_status(&s);
+    if (s.frames >= n) {
+        step_at++;
+        from = 0;
+        return false;
+    }
+    if (from == 0) from = ms;
+    if (ms - from > 60000) fail("the ST has run %u frames, not %u", (unsigned)s.frames, n);
+    held = ms - steps[step_at].at;
+    return true;
+}
+
 void script_due(uint32_t ms) {
     if (!script_running()) return;
-    now = ms;
-    while (script_running() && steps[step_at].at <= ms) {
+    now = ms - held;
+    while (script_running() && steps[step_at].at <= now) {
+        if (holding(ms)) return;
+        if (!script_running() || steps[step_at].at > now) return;
         const step_t s = steps[step_at++];  // (a copy: add_step() moves them)
         step(&s);
         if (step_at == step_count) return;

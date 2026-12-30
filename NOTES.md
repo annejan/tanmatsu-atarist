@@ -10,7 +10,7 @@ Three routes were read in their source.
 | CPU core | UAE's, 53,185 lines in `src/cpu/*.c` | Musashi | Musashi (evansm7's fork), 1.25 MB of handlers |
 | Rest of the machine | complete, the reference | to be written | ST, Mega ST, STE, Mega STE: MFP, GLUE, shifter with borders, blitter, WD1772, YM2149, DMA sound, ACIAs, IKBD |
 | Disks | .st .msa .dim .stx (.ipf with a library) | to be written | .st, .msa (both written back), .stx |
-| Runs on a P4 already | no | the CPU does | yes: M5Stack Tab5 (P4 at 360 MHz) |
+| Runs on a P4 already | no | the CPU does | yes: M5Stack Tab5 (P4 at 360 MHz, as the badge) |
 | Licence | GPL-2.0-or-later (`readme.txt`, `gpl.txt`, file headers) | MIT | MIT (`LICENSE` of both repositories, Musashi's `readme.txt`) |
 
 **esp32ste.** It is by the author of esp32ami, the core of our Amiga app, and
@@ -21,14 +21,19 @@ frame at a time. It checks itself against Hatari. STE comes free.
 Licences of what is linked: esp32ste and esp32emu's `musashi`, `emudbg`,
 `diskspace`, `z8530` and `am7990` are MIT. Musashi's folder also holds
 SoftFloat 2b, whose own licence asks for indemnity. A 68000 has no use for
-it, and the linker leaves unused functions out; to check in the map file.
+it, but Musashi's table of instructions names the 68040's FPU handlers, so
+the linker takes it in (the scout first said it would not). See "SoftFloat",
+below.
 
 **Speed, by the author's figures, not measured by us:** on the Tab5 (P4,
 360 MHz) TOS 2.06 at 4 MB, low resolution: 100% of real time with core 1 36%
 busy (esp32ste `CLAUDE.md`, 2026-10-17), 40 to 42% on ESP-IDF 6
 (2026-11-16). The 68000's prefetch came later and cost their ESP32-S3 board
-about a fifth. Our estimate for the badge at 400 MHz: 40 to 50% of one core
-at 8 MHz, so every frame drawn at 50 Hz.
+about a fifth. The badge's P4 runs at 360 MHz too (its chip is older than
+revision 3). One thing differs: the Tab5 copies its code to PSRAM
+(`CONFIG_SPIRAM_XIP_FROM_PSRAM`), which an AppFS app cannot do, so here the
+68000's instructions are read from flash. Our estimate for the badge: 45 to
+65% of one core at 8 MHz, so every frame at 50 Hz.
 
 **Memory, estimate:** ST RAM 1 MB (4 MB at most), ROM copy 256 KB, opcode
 tables 320 KB, pictures about 3 MB. Far below the 32 MB.
@@ -52,7 +57,162 @@ game is `BOB.PRG` on disk 1, started from the desktop: it needs a mouse, or a
 way to start a program without one. `MB.PRG` is the mission builder. Files
 named `SIDE2` (disk 1), `SIDE3` and `SIDE4` (disk 2) mark the sides.
 
+## What the owner said
+
+- 2026-12-30: "we don't have an ST emu yet . . should be doable . . also other
+  older Atari machines". The first game: Their Finest Hour.
+- 2026-12-30, "yes" to starting two ROM images of the official EmuTOS 1.4
+  package in this emulator on the PC, with four screenshots.
+- By way of the coordinator: the mouse by the badge's keys and by a gamepad
+  matters most; save states stay out of the first version; without a TOS a
+  page says which file goes where, with a clean place for a built-in ROM.
+- For all emulators: "keep it simple, clean and lean", "useability above all".
+
 ## Decisions
 
-- Upstream stays unmodified, as submodules in `external/`.
+- Upstream stays unmodified, as submodules in `external/`. Of esp32emu only
+  `musashi`, `emudbg`, `diskspace`, `z8530` and `am7990` are built.
 - Licence of the port: MIT.
+- One app for badge and PC: everything in `main/` but `main.c`, `badge.c`,
+  `start.c` and `entry.c` is in both builds, behind `main/plat.h` and the four
+  `tpk_menu_port_*` functions of the port kit's menu.
+- Data folder `/sd/atarist`: TOS images, `settings.txt`, `games/` (settings
+  per game), `work/` (copies of the disks that the ST may write).
+- Machines: 520 ST, 1040 ST (default), ST with 4 MB, STE with 1 and 4 MB. A
+  colour machine starts at 50 Hz. The TOS is found by its header, not by its name.
+- Mouse or joystick by the arrow keys: "by the program" reads what the ST's
+  keyboard processor was told (mouse off, or the joystick asked for).
+- The clock is the codec: the ST runs until its sound is one frame and a
+  half ahead, the sound task takes 25,033 Hz to the codec's measured rate.
+- What runs for every instruction or line of the picture is in internal RAM
+  (`main/linker.lf`), 65 KB; the effect is not measured.
+- Core 0: the ST. Core 1: sound (priority 6), picture, USB. The keyboard
+  task goes to priority 7, above them.
+- The picture is drawn only when the ST's screen changed
+  (`st_screen_signature()`).
+
+## SoftFloat
+
+`m68040_fpu_op0` and `m68040_fpu_op1` in Musashi's table lead to SoftFloat.
+The linker flag `--wrap` for both, with empty functions in `main/machine.c`,
+cuts that: a 68000 never runs them. `tools/check-softfloat.sh` looks for
+SoftFloat's functions in the ELF and in the map file; `make build` runs it.
+
+## Save states: what they would cost
+
+Not in the first version. The state is the ST's memory (0.5 to 4 MB), about
+20 KB in statics of the machine's files (measured on the PC: 6 KB in
+Musashi's `m68kcpu.o`, 13 KB in the machine without `gemdos.o` and the hard
+disks), and the disks in the drives. The engine has no function to write or
+read it. It would need one pair of functions in each of about 12 files, or
+one change to the linker script that puts all of the machine's data in one
+piece, with the pointers in it corrected after loading. Estimate: one to two
+days with the tests, about 10 KB of code, 1 to 2 s to write 1 MB to the card.
+Either way breaks with every update of the engine, so the best place is
+upstream.
+
+## EmuTOS as the ROM that comes with the app
+
+Tried on the PC: EmuTOS 1.4 `etos192us.img` as an ST and `etos256us.img` as an
+STE, colour and black and white, all four reach the desktop. Their Finest Hour
+starts and flies with `etos192us.img`.
+
+- **As a file beside the app, not in the binary.** The app repository's
+  `assets` puts files in `/sd/apps/com.annejan.atarist` or
+  `/int/apps/com.annejan.atarist`. The app already looks there, after the
+  player's own folder: `find_tos()` in `main/app.c`, `plat_app_folder()`.
+- **Size:** 196,608 and 262,144 bytes on the card or in `/int`; nothing in
+  the app itself. In the binary they would be 115,399 and 150,693 bytes
+  deflated.
+- **Licence:** GPL-2.0-or-later, its own program for the emulated machine; the
+  port stays MIT. GPL-2 section 3 wants the source with it. Its last
+  paragraph accepts the source at the same place as the binary: put the
+  official source archive of 1.4 in the app's folder in the app repository (no
+  `assets` entry, so the badge does not fetch it), `EMUTOS-LICENSE.txt` as an
+  asset beside the images, and name EmuTOS, its version and the source in
+  `LICENSE` and on the menu's page. `license_type` gets
+  `AND GPL-2.0-or-later`.
+- **Which language:** the `uk` images are English and PAL, which fits the 50 Hz
+  start; only `us` was tried.
+- **Open:** the size of the source archive (SourceForge refused the
+  question); whether the app repository's maintainers want it there; the
+  owner's word on shipping it.
+- The images are not in git. A script would fetch the official packages with
+  these SHA-256 sums: `emutos-192k-1.4.zip`
+  59abac06a2d29b0864c5a7cfb2af65f022c337aed34188e174a9a08cc737e4bc,
+  `emutos-256k-1.4.zip`
+  aadd90cf0c99925d3f2943149dd51ee4deb6015aefe22ade4a5e6c04fb6f2e9d.
+
+## Checked on the PC
+
+With TOS 1.02 (UK) and the scripts in `host/scripts`:
+
+- Their Finest Hour from the list of files to a flying Spitfire, by the
+  badge's keys alone (`tfh-keys.txt`) and by a gamepad alone (`tfh-pad.txt`).
+- All pages of the menu, disks changed over in both drives, a restart in black
+  and white (640x400, 71 Hz) and Fn + N (`menus.txt`).
+- Medium resolution by the desktop's own dialog, with a USB mouse
+  (`medium.txt`).
+- A new folder on disk A is there after a restart of the app; "Original
+  disks" throws it away (`save.txt`).
+- `make -C host test`: 71 checks of the zip and disk code.
+
+Not checked: an STE in this app (only EmuTOS fits it here, and that was in
+the engine's own harness), `.stx` files, sound by ear.
+
+## Badge protocol
+
+The worker that wrote this did not touch the badge. A test build plays
+`/sd/atarist/autorun.txt` once (the words are in `main/script.h`), keeps
+pictures and `record.txt` in `/sd/atarist` and goes back to the launcher.
+
+## Builds
+
+| Build | Size | 64 KB pages of 128 in AppFS | State |
+|---|---|---|---|
+| release (`RELEASE=1`), 2026-12-30 | 1,461,136 bytes | 23 | built, never on a badge |
+| test (`TEST=1`), 2026-12-30 | 1,475,376 bytes | 23 | built, never on a badge |
+
+Both pass `tools/check-page-tail.py` and `tools/check-softfloat.sh`. Of the
+size, the 68000's instructions are 886 KB. Internal RAM: 123 KB of code (65 KB of it
+the machine's), 88 KB of data. The ELF has none of SoftFloat's functions, where
+the library `libmusashi.a` has 108; the map file lists `softfloat.c.obj` with
+discarded sections only.
+
+## Lessons for the skill
+
+- For an ST, STE, Mac, CPC, C64, MSX or 800XL: rlucencic's esp32* emulators are MIT, plain C components for the ESP32-P4 without board code, with a host harness; the caller gives memory and runs frames. Source: external/esp32ste/components/atari_st/include/st.h (7071242). Badge: no. Belongs: choosing.md.
+- Musashi links SoftFloat (its own licence, indemnity) also for a 68000: the instruction table names m68040_fpu_op0 and m68040_fpu_op1. `-Wl,--wrap` with empty functions cuts it without touching upstream. Source: main/machine.c, main/CMakeLists.txt. Badge: no. Belongs: scaffold/patching.md.
+- One script player in the app's shared code gives the PC and the badge the same unattended test, with the same file. Source: main/script.c, host/scripts/. Badge: no. Belongs: playtest.md.
+- A game that starts from the ST's desktop needs a double click, and two presses by hand or by pad are often too slow for it: give the double click a key and a button of its own. Source: main/control.c. Badge: no. Belongs: input.md.
+- Whether an ST program wants the mouse or the joystick can be read from what it told the keyboard processor, so the arrow keys can follow it. Source: main/machine.c machine_mouse_wanted(). Badge: no. Belongs: input.md.
+- A free ROM (EmuTOS, AltirraOS) can come as an `assets` file beside the app: no AppFS room, and its licence stays apart. Look in /sd/apps/<slug> and /int/apps/<slug>, after the player's own folder. Source: main/app.c find_tos(). Badge: no. Belongs: release.md.
+- Emulated floppies: write to a copy on the card, never to the player's file, and give the menu one row that throws the copies away. Source: main/disks.c. Badge: no. Belongs: storage-memory.md.
+
+## The other Ataris: a plan, nothing started
+
+| Machine | Engine | Licence, read in the source | Lines | ROM |
+|---|---|---|---|---|
+| 400, 800, XL, XE | rlucencic/esp32xl cf372ff, `components/atari_xl` | MIT (`LICENSE`) | 4,328 | AltirraOS may be passed on (below) |
+| 5200, and 400/800 in depth | atari800, by way of libretro-atari800 976efff | GPL-2.0-or-later (file headers) | 65,980 with its front ends | AltirraOS 800, XL, 5200 and BASIC are built in |
+| 7800 | ProSystem, libretro 8a88014 | GPL-2.0-or-later (file headers) | 7,355 | not needed for most games (to check) |
+| Lynx | Handy, libretro bc55d46 | zlib (file headers) | 7,767, C++ | wants the Lynx boot ROM from the player (to check) |
+| 2600 | Stella 2014, libretro | GPL-2.0 (GitHub shows none for this copy; to read before use) | not counted | none |
+
+- **AltirraOS and Altirra BASIC** (Avery Lee) allow copying "with or without
+  modification ... in any medium without royalty" with the notice kept
+  (`atari800/src/roms/altirraos_xl.c`): an 800XL that starts without any file.
+- **One app or several?** Two. (1) **Atari 8-bit computers**, 400 to 130XE:
+  keyboard, disks, cassettes, the same shape as this app, and MIT as it is if
+  esp32xl is the engine. Its menu, disk sets, input and settings come from here.
+  (2) **Atari consoles**, 2600, 5200, 7800 and Lynx: cartridges and a gamepad,
+  the shape of tanmatsu-picodrive, GPL-2.0-or-later as a whole.
+- **Order:** the 800XL first (smallest step, same author's engine, free ROM),
+  then the consoles with the 7800 and the 2600, then Lynx and 5200.
+- **5200:** the only reason for atari800; esp32xl refuses 5200 cartridges
+  (its README). Its sizes speak for leaving it to the last.
+- **Sizes, estimate:** 800XL 0.8 to 1 MB, consoles 1.5 to 2.5 MB, each with the
+  badge support and menu, which are most of a small app.
+- **Speed, estimate:** a 1.8 MHz 6502 with ANTIC is less work than this ST's
+  68000. The Lynx (4 MHz 65C02 and a blitter) and the 2600 by Stella (exact to
+  the colour clock) are the ones to measure first.

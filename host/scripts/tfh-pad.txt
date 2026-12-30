@@ -4,7 +4,8 @@
 +60 pad -
 +100 pad a
 +60 pad -
-9000 arrows mouse
+800 frames 415
++0 arrows mouse
 +0 pad l
 +712 pad -
 +100 pad u

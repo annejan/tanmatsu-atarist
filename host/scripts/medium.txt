@@ -2,7 +2,8 @@
 # with the USB mouse
 500 key down
 +100 key enter
-9000 mouse 30 -97
+800 frames 415
++0 mouse 30 -97
 +300 shot m1
 +100 mouse 10 36
 +300 shot m2

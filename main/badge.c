@@ -10,6 +10,7 @@
 #include "badge.h"
 
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -101,9 +102,9 @@ void plat_page_show(const uint16_t* page) {
 #define CHUNK 256
 
 static struct {
-    TaskHandle_t  task;
-    volatile bool on, running;
-    uint32_t      step;  // ST frames for a codec frame, 16.16
+    TaskHandle_t task;
+    atomic_bool  on, running;
+    uint32_t     step;  // ST frames for a codec frame, 16.16
 } sound;
 
 static void sound_task(void* arg) {
@@ -112,6 +113,9 @@ static void sound_task(void* arg) {
     static int16_t out[2 * 2 * CHUNK];
     uint32_t       at = 0;
     for (;;) {
+        // First "running", then the question: plat_sound(false) does it the
+        // other way round, so one of the two sees the other
+        sound.running = true;
         if (!sound.on) {
             sound.running = false;
             // From the last sample to silence without a step
@@ -124,8 +128,7 @@ static void sound_task(void* arg) {
             tpk_audio_ring_write(out, CHUNK);
             continue;
         }
-        sound.running = true;
-        const int n   = st_audio_render(in + 2, CHUNK);
+        const int n = st_audio_render(in + 2, CHUNK);
         if (n <= 0) {
             vTaskDelay(1);
             continue;
