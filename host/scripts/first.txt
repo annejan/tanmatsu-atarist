@@ -1,0 +1,15 @@
+500 key down
++100 shot list
++100 key enter
+9000 shot desktop
++10 say desktop
++10 arrows mouse
++10 key right 400
++800 shot moved
++100 power
++200 shot menu
++100 key down
++200 shot diska
++100 key esc
++200 say back
++100 end

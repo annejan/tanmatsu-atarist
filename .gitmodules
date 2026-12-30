@@ -1,0 +1,9 @@
+[submodule "external/esp32ste"]
+	path = external/esp32ste
+	url = https://github.com/rlucencic/esp32ste
+[submodule "external/esp32emu"]
+	path = external/esp32emu
+	url = https://github.com/rlucencic/esp32emu
+[submodule "port-kit"]
+	path = port-kit
+	url = https://github.com/annejan/tanmatsu-port-kit

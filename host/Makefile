@@ -1,0 +1,86 @@
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-License-Identifier: MIT
+#
+# The app on the PC: main/'s own files, the engine and the port kit's menu.
+#   make -j2                 build/atarist-host and build/test_disks
+#   make test                the tests of the zip reader and the disks
+#   make run CARD=<folder> SCRIPT=scripts/x.txt SHOTS=<folder>
+# The BSP's and hid-host's headers come from a badge build's
+# managed_components (run "make build DEVICE=tanmatsu" once), or MANAGED=.
+
+ROOT    := ..
+ST      := $(ROOT)/external/esp32ste/components/atari_st
+EMU     := $(ROOT)/external/esp32emu/components
+KIT     := $(ROOT)/port-kit/components
+MANAGED ?= $(ROOT)/managed_components
+BUILD   ?= build
+
+# The 68000 as the badge has it (sdkconfigs/general)
+ENGINE  := -DM68K_PREFETCH -DM68K_BUS_SLOTS -DM68K_DIVIDE_TIMING -DM68K_FAULT_ADDRESS -DEMUDBG_OFF
+INC     := -I$(ROOT)/main -I$(ST)/include -I$(KIT)/tpk_menu/include -I$(KIT)/tpk_menu/src -I$(KIT)/tpk_menu/test/stubs \
+           -I$(KIT)/tpk_badge_hid/include -I$(MANAGED)/badgeteam__badge-bsp -I$(MANAGED)/badgeteam__hid-host/include
+ENG_INC := -I$(ST)/include -I$(ST) -I$(EMU)/musashi -I$(EMU)/musashi/musashi -I$(EMU)/musashi/generated \
+           -I$(EMU)/emudbg/include -I$(EMU)/diskspace/include -I$(EMU)/z8530/include -I$(EMU)/am7990/include
+SAN     ?=
+# (SoftFloat is not built: main/machine.c has the wrapped functions. A link
+# that fails for a floatx80 function says that something still needs it.)
+CFLAGS  := -O2 -g -MMD -ffunction-sections -fdata-sections $(SAN)
+WARN    := -Wall -Wextra -Werror
+
+APP     := app.c control.c disks.c machine.c padmouse.c safefile.c settings.c stmenu.c zip.c
+MENU    := tpk_menu.c tpk_menu_draw.c tpk_menu_font.c
+ENG     := $(filter-out tt%.c falcon%.c,$(notdir $(wildcard $(ST)/*.c)))
+OBJ     := $(APP:%.c=$(BUILD)/app/%.o) $(MENU:%.c=$(BUILD)/menu/%.o) $(ENG:%.c=$(BUILD)/st/%.o) $(BUILD)/host.o \
+           $(BUILD)/m68k/m68kcpu.o $(BUILD)/m68k/m68kops.o $(BUILD)/m68k/m68kdasm.o $(BUILD)/m68k/m68k_dbg.o \
+           $(BUILD)/chips/fat.o $(BUILD)/chips/z8530.o $(BUILD)/chips/am7990.o
+
+all: $(BUILD)/atarist-host $(BUILD)/test_disks
+
+$(BUILD)/atarist-host: $(OBJ)
+	$(CC) $(CFLAGS) -Wl,--gc-sections,--wrap=m68040_fpu_op0,--wrap=m68040_fpu_op1 $^ -lm -o $@
+$(BUILD)/test_disks: test_disks.c $(ROOT)/main/zip.c $(ROOT)/main/disks.c $(ROOT)/main/zip.h $(ROOT)/main/disks.h
+	@mkdir -p $(BUILD)
+	$(CC) -O1 -g $(WARN) -fsanitize=address,undefined -I$(ROOT)/main $(filter %.c,$^) -o $@
+
+$(BUILD)/host.o: host.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(WARN) $(INC) -c $< -o $@
+$(BUILD)/app/%.o: $(ROOT)/main/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(WARN) $(INC) -c $< -o $@
+$(BUILD)/menu/%.o: $(KIT)/tpk_menu/src/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(INC) -c $< -o $@
+$(BUILD)/st/%.o: $(ST)/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -w $(ENGINE) $(ENG_INC) -c $< -o $@
+$(BUILD)/m68k/%.o: $(EMU)/musashi/musashi/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -w $(ENGINE) $(ENG_INC) -c $< -o $@
+$(BUILD)/m68k/m68kops.o: $(EMU)/musashi/generated/m68kops.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -w $(ENGINE) $(ENG_INC) -c $< -o $@
+$(BUILD)/m68k/m68k_dbg.o: $(EMU)/musashi/m68k_dbg.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -w $(ENGINE) $(ENG_INC) -c $< -o $@
+$(BUILD)/chips/%.o: $(EMU)/diskspace/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -w $(ENG_INC) -c $< -o $@
+$(BUILD)/chips/%.o: $(EMU)/z8530/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -w $(ENG_INC) -c $< -o $@
+$(BUILD)/chips/%.o: $(EMU)/am7990/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -w $(ENG_INC) -c $< -o $@
+
+test: $(BUILD)/test_disks
+	python3 -I test_disks.py $(BUILD)/test_disks
+
+run: $(BUILD)/atarist-host
+	$(BUILD)/atarist-host $(CARD) $(SCRIPT) $(SHOTS)
+
+clean:
+	rm -rf $(BUILD)
+
+-include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
+.PHONY: all test run clean
