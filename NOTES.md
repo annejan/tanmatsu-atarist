@@ -340,8 +340,9 @@ milliseconds. That is still to do. The owner plays by hand first.
 | release, 2026-12-30 | 1,461,856 bytes | e11447b (the same app code), never on a badge |
 | test 4, 2026-12-30 | 1,476,304 bytes | c1a5931, never on a badge |
 | release 4, 2026-12-30 | 1,462,016 bytes | c1a5931, never on a badge |
+| test 5, 2026-12-30 | 1,476,656 bytes | 3d4753b (branch `ste-line-registers`), never on a badge |
 
-Both pass `tools/check-page-tail.py` and `tools/check-softfloat.sh`. Of the
+All pass `tools/check-page-tail.py` and `tools/check-softfloat.sh`. Of the
 size, the 68000's instructions are 886 KB. Internal RAM: 123 KB of code (41 KB of it
 the machine's), 88 KB of data. The ELF has none of SoftFloat's functions, where
 the library `libmusashi.a` has 108; the map file lists `softfloat.c.obj` with
