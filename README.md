@@ -9,7 +9,7 @@ changes of ours (`patches/`), and the Musashi 68000 of [esp32emu](https://github
 |---|---|
 | Version | 0.1.0 |
 | Speed on the badge | full speed: see "Speed" |
-| Played on the badge by hand | Their Finest Hour was started, and three demos were watched (FirST Love, Darwins Dilemma, SaboTagE), changing from one to the next in the menu; test builds of 30 December 2026 |
+| Played on the badge by hand | Their Finest Hour was started, and three demos were watched (FirST Love, Darwins Dilemma, SaboTagE), changing from one to the next in the menu, with test builds; then a build of this version: "works great"; 30 December 2026 |
 | Run on the badge by a script | Their Finest Hour from its disks to a flight, FirST Love, SaboTagE, the menu, with test builds |
 | Run on a PC by scripts | 43 ST demos and 23 STE demos, Their Finest Hour by the keys alone and by a gamepad alone, the menu by the keys, by a gamepad and by a mouse |
 | Not tested | see "What is not tested" |
@@ -107,9 +107,8 @@ badge. When a program is too heavy, the app leaves out pictures and then slows t
 
 ## What is not tested
 
-- The build of this release was not on a badge. It has the code of the test build, without the scripts, and the menu that comes first with an
-  empty card.
-- On the badge: EmuTOS, a USB gamepad, a USB mouse and a USB keyboard, the black and white screen, medium resolution, saving on a
+- The file from GitHub Actions was not started on a badge before the release. A build from the same sources was played there.
+- Nobody noted these on the badge: EmuTOS, a USB gamepad, a USB mouse and a USB keyboard, the black and white screen, medium resolution, saving on a
   disk. All of these work on the PC.
 - `.stx` files, anywhere.
 
