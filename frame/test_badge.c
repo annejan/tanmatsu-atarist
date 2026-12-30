@@ -124,12 +124,14 @@ int main(void) {
                 const uint16_t* held = side ? pending : reading;
                 if (held >= pic && held < pic + PLAT_PIC_W * PLAT_PIC_H) fail("drawn into while the panel has it", 1, 0);
             }
+            // In turn with a page of the menu, that the panel is still reading
+            if (i & 1) plat_page_show(begin(plat_page(), TPK_MENU_W, TPK_MENU_H));
             reading = pending;
             plat_show(pic + 24 * PLAT_PIC_W + 32, PLAT_PIC_W - 64, PLAT_PIC_H - 48, 1.2f, 2);
         }
     }
     what = "the test";
-    if (shown != 17) fail("pictures shown", (size_t)shown, 17);
+    if (shown != 23) fail("pictures shown", (size_t)shown, 23);
     printf("badge.c: %d pictures shown, %d faults\n", shown, failed);
     return failed != 0;
 }

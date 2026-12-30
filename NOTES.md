@@ -199,7 +199,23 @@ Seen to work: the start, the list of files, TOS and the desktop, the zip with
 its two disks, the pointer by the arrow keys, starting the game from the
 desktop, the game's main menu, Leave.
 
-**Not seen yet:** a flight, the gamepad, the menus' other pages, saving on a
+**Two faults of `frame/badge.c`** that the PC could not show, because `host.c` has
+its own picture code. The coordinator found and mended both, and saw both work
+on the badge with the third test build (1d13c9b): the menu, the list of files and
+the start of a game.
+
+1. The menu's page came out as stripes: it has lines of 800 pixels and was handed
+   over with the machine's 832 (90be436).
+2. The first picture of a game could wait for ever, until the stall detector ended
+   the app after 30 s: `offered[]` is NULL until a buffer was offered, and
+   `tpk_display_picture_busy(NULL)` is true while nothing waits (1d13c9b). It came
+   in after the build of the three runs above.
+
+`frame/test_badge.c` (in `make -C host test`) now compiles the real `badge.c`
+against a display with the kit's rules. It fails on cb8c03e (both faults) and on
+90be436 (the second), and passes on 1d13c9b.
+
+**Not seen yet:** a flight, the gamepad, the options pages of the menu, saving on a
 disk, black and white, medium resolution, sound by ear. The script lost its
 way for two reasons, and its lines "in the cockpit" in the log are only the
 script's own words:
@@ -237,6 +253,8 @@ discarded sections only (0 bytes placed).
 - Whether an ST program wants the mouse or the joystick can be read from what it told the keyboard processor, so the arrow keys can follow it. Source: main/machine.c machine_mouse_wanted(). Badge: no. Belongs: input.md.
 - A free ROM (EmuTOS, AltirraOS) can come as an `assets` file beside the app: no AppFS room, and its licence stays apart. Look in /sd/apps/<slug> and /int/apps/<slug>, after the player's own folder. Source: main/app.c find_tos(). Badge: no. Belongs: release.md.
 - Emulated floppies: write to a copy on the card, never to the player's file, and give the menu one row that throws the copies away. Source: frame/disks.c. Badge: no. Belongs: storage-memory.md.
+- A PC build with its own display code cannot show a fault of the badge's display code. Compile the badge's file on the PC too, with stub headers and a display that knows the line length of each buffer and keeps the kit's rule for "busy"; `--gc-sections` drops what the test does not call. Source: frame/test_badge.c (90be436, 1d13c9b). Badge: yes. Belongs: playtest.md.
+- `tpk_display_picture_busy(NULL)` is true while the panel is idle: a list of offered buffers that starts with NULL waits for ever. Ask for NULL first. Source: frame/badge.c plat_picture() (1d13c9b). Badge: yes. Belongs: performance.md.
 - A test script that moves an emulated pointer by holding a key for so many milliseconds hits its icon on the PC and misses on the badge (10 of 320 pixels after 1 s). Count the machine's frames, or move to a place. Source: host/scripts/tfh-keys.txt, NOTES.md "On the badge". Badge: yes. Belongs: playtest.md.
 - A script's line "in the cockpit" is its own word, not a proof: only the picture shows where the game is. Source: NOTES.md "On the badge". Badge: yes. Belongs: playtest.md.
 - A whole Atari ST at 8 MHz (Musashi, esp32ste) takes 8.4 to 12.5 ms of a 20 ms frame on the P4 at 360 MHz with 41 KB of it in internal RAM. Source: NOTES.md "On the badge". Badge: yes. Belongs: performance.md.
@@ -253,6 +271,8 @@ discarded sections only (0 bytes placed).
 - `zip.c`, `disks.c`, `drives.c`: games in zips, sets of disks, work copies;
 - `gamemenu.c`: the menu rows that every home computer has;
 - `safefile.c`, `settingsfile.c`, `toast.c`, `padmouse.c`.
+
+Wish for the kit: `tpk_display_picture_busy(NULL)` should be false.
 
 An app gives an `appconf.h` and the functions of `app.h`. Until the kit has
 it, tanmatsu-atari8 takes this repository as a submodule, so both have to be
