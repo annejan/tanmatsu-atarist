@@ -229,8 +229,11 @@ void plat_frame(int hz, bool drawn) {
     work.from = esp_timer_get_time();
 }
 
+// Blocks that the codec did not get in full, up to the heartbeat before
+static uint32_t underruns;
+
 static void beat(char* text, size_t size) {
-    static uint32_t frames, drawn, us, underruns;
+    static uint32_t frames, drawn, us;
     uint32_t        under, consumed;
     tpk_audio_ring_stats(&under, &consumed);
     tpk_display_stats_t shown;
@@ -368,6 +371,13 @@ bool badge_start(void) {
     raise_key_tasks();
     if (tpk_audio_ring_start() != ESP_OK) return false;
     const uint32_t rate = tpk_audio_ring_measure_rate();
+    // The ring was empty for the 1.2 s of the measurement, because there is nothing to
+    // play yet: those 150 blocks are no gaps
+    uint32_t consumed;
+    tpk_audio_ring_stats(&underruns, &consumed);
+#ifdef APP_TEST
+    span.dry = underruns;
+#endif
     sound.step          = (uint32_t)(((uint64_t)APP_SOUND_HZ << 16) / rate);
     ESP_LOGI(TAG, "Sound at %u Hz", (unsigned)rate);
     if (xTaskCreatePinnedToCore(sound_task, "app-sound", 4096, NULL, 6, &sound.task, 1) != pdPASS) return false;
