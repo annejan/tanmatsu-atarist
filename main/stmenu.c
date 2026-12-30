@@ -357,13 +357,12 @@ stmenu_did_t stmenu_start(stmenu_host_t* h) {
 
 // ---- Pages without a machine --------------------------------------------------------
 
-bool stmenu_no_tos(void) {
-    // "Look again" for a card that was changed meanwhile
-    return tpk_menu_ask("Atari ST", "The ST's own software, TOS, is missing",
+void stmenu_no_tos(void) {
+    tpk_menu_ask("Atari ST", "The ST's own software, TOS, is missing",
                         "Put a TOS image of your ST in the folder atarist on the SD card.\n"
                         "Any name is good: atarist/tos.img\n"
                         "A 520 or 1040 ST needs one of 192 KB, an STE one of 256 KB.",
-                        "Look again") == TPK_CHOOSE;
+                        NULL);
 }
 
 void stmenu_no_card(void) {

@@ -401,8 +401,10 @@ void app_run(bool card) {
     settings_load(&all, all_path);
     plat_volume(all.volume);
 
-    for (find_tos(); tos_count == 0; find_tos()) {
-        if (!stmenu_no_tos()) return;
+    find_tos();
+    if (tos_count == 0) {
+        stmenu_no_tos();
+        return;
     }
     menu = (stmenu_host_t){
         .all         = &all,

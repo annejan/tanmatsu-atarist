@@ -1,0 +1,51 @@
+# Every page of the menu, a disk change, the mono screen, Leave
+300 key f1
++200 shot keys
++100 key esc
++100 key down
++100 key enter
+8000 power
++200 key down
++100 key right
++400 shot swapped
++100 key down
++100 key down
++100 key enter
++300 shot presskey
++100 key esc
++100 key down
++100 key enter
++300 shot options
++100 key up
++100 key up
++300 shot optend
++100 key down
++100 key down
++100 key down
++100 key right
++100 key down
++100 key down
++100 key right
++100 key down
++100 key right
++300 shot optset
++100 key up
++100 key up
++100 key up
++100 key up
++100 key up
++100 key enter
++700 shot restart
++100 key down
++100 key enter
++7000 shot mono
++0 screen 640
++0 say mono
++0 down logo
++50 key n
++50 up logo
++300 shot nextdisk
++0 power
++200 key up
++100 key enter
++500 end

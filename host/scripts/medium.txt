@@ -1,0 +1,26 @@
+# The desktop's own switch to medium resolution (Options, Set Preferences),
+# with the USB mouse
+500 key down
++100 key enter
+9000 mouse 30 -97
++300 shot m1
++100 mouse 10 36
++300 shot m2
++100 button l down
++80 button l up
++800 shot m3
++10 mouse -44 90
++100 button l down
++80 button l up
++300 shot m4
++10 key enter
++3000 shot m5
++0 screen 640
++0 say medium
++0 down shift
++10 down right
++400 up right
++10 up shift
++100 shot m6
++10 power
++100 end
