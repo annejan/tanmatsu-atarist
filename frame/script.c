@@ -209,6 +209,10 @@ static void type(uint32_t at, const char* text) {
     }
 }
 
+// A picture was kept: on the badge that takes a while. The script's clock
+// stands still for as long, or a key would come and go in one frame.
+static bool stands;
+
 static void step(const step_t* s) {
     const char* w     = s->what;
     char        a[60] = "", b[60] = "";
@@ -251,6 +255,7 @@ static void step(const step_t* s) {
         }
     } else if (sscanf(w, "shot %59s", a) == 1) {
         script_shot(a);
+        stands = true;
     } else if (strncmp(w, "say ", 4) == 0) {
         tell(w + 4);
     } else if (sscanf(w, "arrows %59s", a) == 1) {
@@ -291,7 +296,11 @@ static bool holding(uint32_t ms) {
 }
 
 void script_due(uint32_t ms) {
+    static uint32_t last;
     if (!script_running()) return;
+    if (stands) held += ms - last;
+    stands = false;
+    last   = ms;
     now = ms - held;
     while (script_running() && steps[step_at].at <= now) {
         if (holding(ms)) return;
