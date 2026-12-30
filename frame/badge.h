@@ -5,9 +5,10 @@
 #pragma once
 
 #include <stdbool.h>
+#include "appconf.h"
 
 #define BADGE_CARD "/sd"
-#define BADGE_FOLDER BADGE_CARD "/atarist"  // (app.c's APP_FOLDER)
+#define BADGE_FOLDER BADGE_CARD "/" APP_FOLDER
 
 // The pictures and the panel. Then the sound, the keys and USB.
 bool badge_screen(void);

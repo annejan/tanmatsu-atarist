@@ -30,7 +30,7 @@ THE SOFTWARE.
 
 Smaller parts have other licences that go together with this one: the port kit
 and the board support (MIT, BSD-2-Clause, CC0-1.0, Unlicense), ESP-IDF
-(Apache-2.0), the messages' font in main/font8x8.h (public domain). Each file
+(Apache-2.0), the messages' font in frame/font8x8.h (public domain). Each file
 says which, or REUSE.toml does.
 
 The folder of Musashi in external/ also holds SoftFloat 2b, for the FPU of a

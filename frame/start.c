@@ -24,9 +24,9 @@
 
 static const char TAG[] = "start";
 
-RTC_NOINIT_ATTR ast_start_t ast_start;  // entry.c writes it first
+RTC_NOINIT_ATTR start_mark_t start_mark;  // entry.c writes it first
 
-static ast_start_t         last;  // what the last start left
+static start_mark_t         last;  // what the last start left
 static TaskHandle_t       main_task;
 static esp_timer_handle_t timer;
 static volatile uint32_t  steps;
@@ -50,53 +50,53 @@ static void look(void* arg) {
     if (reporting) {
         bsp_device_restart_to_launcher();
     }
-    ast_start.state = eTaskGetState(main_task);
+    start_mark.state = eTaskGetState(main_task);
     // The first word of a task's control block points at its saved context.
     const RvExcFrame* frame = *(const RvExcFrame* const*)main_task;
     if (esp_ptr_byte_accessible(frame)) {
-        ast_start.mepc         = frame->mepc;
-        ast_start.ra           = frame->ra;
+        start_mark.mepc         = frame->mepc;
+        start_mark.ra           = frame->ra;
         const uint32_t* words = (const uint32_t*)(frame + 1);
         int             found = 0;
         for (int i = 0; i < SCAN_WORDS && found < 16 && esp_ptr_byte_accessible(words + i); i++) {
             if (words[i] >= SOC_IROM_LOW && words[i] < SOC_IROM_LOW + 0x4000000) {
-                ast_start.code[found++] = words[i];
+                start_mark.code[found++] = words[i];
             }
         }
     }
-    ast_start.hung = AST_START_HUNG;
+    start_mark.hung = START_HUNG;
     esp_restart();  // into this app: its next start reports it
 }
 
-bool ast_start_begin(void) {
-    last               = ast_start;
+bool start_begin(void) {
+    last               = start_mark;
     const uint8_t* sha = esp_app_get_description()->app_elf_sha256;
-    memset(&ast_start, 0, sizeof(ast_start));
-    ast_start.app   = (uint32_t)sha[0] << 24 | (uint32_t)sha[1] << 16 | (uint32_t)sha[2] << 8 | sha[3];
-    ast_start.step  = AST_STEP_MAIN;
-    ast_start.magic = AST_START_MAGIC;
+    memset(&start_mark, 0, sizeof(start_mark));
+    start_mark.app   = (uint32_t)sha[0] << 24 | (uint32_t)sha[1] << 16 | (uint32_t)sha[2] << 8 | sha[3];
+    start_mark.step  = START_STEP_MAIN;
+    start_mark.magic = START_MAGIC;
     main_task      = xTaskGetCurrentTaskHandle();
     const esp_timer_create_args_t args = {.callback = look, .name = "bs-start"};
     if (esp_timer_create(&args, &timer) == ESP_OK) {
         esp_timer_start_periodic(timer, 1000000);
     }
-    return last.magic == AST_START_MAGIC && last.hung == AST_START_HUNG;
+    return last.magic == START_MAGIC && last.hung == START_HUNG;
 }
 
-void ast_start_step(uint32_t step) {
-    ast_start.step = step;
+void start_step(uint32_t step) {
+    start_mark.step = step;
     steps++;
-    if (step == AST_STEP_RUNNING && timer != NULL) {
+    if (step == START_STEP_RUNNING && timer != NULL) {
         esp_timer_stop(timer);
         esp_timer_delete(timer);
         timer = NULL;
     }
 }
 
-void ast_start_reporting(void) { reporting = true; }
+void start_reporting(void) { reporting = true; }
 
-void ast_start_report(void) {
-    if (last.magic != AST_START_MAGIC || last.hung != AST_START_HUNG) {
+void start_report(void) {
+    if (last.magic != START_MAGIC || last.hung != START_HUNG) {
         return;
     }
     static const char* const names[] = {"?",      "entry",  "app_main", "settings", "badge",

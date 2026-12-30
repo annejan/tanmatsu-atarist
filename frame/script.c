@@ -11,7 +11,6 @@
 #include <string.h>
 
 #include "app.h"
-#include "settings.h"
 
 typedef struct {
     uint32_t at;
@@ -84,8 +83,8 @@ static void tell(const char* text) {
     app_status_t s;
     app_status(&s);
     char line[200];
-    snprintf(line, sizeof(line), "%7u ms  %s: machine %d, %dx%d %d Hz, arrows %s, drives %d %d, %u frames, %u drawn",
-             (unsigned)now, text, s.machine, s.w, s.h, s.hz, settings_arrows_name(s.arrows), s.drive[0], s.drive[1],
+    snprintf(line, sizeof(line), "%7u ms  %s: %s, %dx%d %d Hz, arrows %s, drives %d %d, %u frames, %u drawn",
+             (unsigned)now, text, s.machine, s.w, s.h, s.hz, s.arrows, s.drive[0], s.drive[1],
              s.frames, s.drawn);
     script_log(line);
 }
@@ -230,8 +229,8 @@ static void step(const step_t* s) {
     } else if (sscanf(w, "arrows %59s", a) == 1) {
         app_status_t st;
         app_status(&st);
-        if (strcmp(settings_arrows_name(st.arrows), a) != 0) {
-            fail("the arrow keys are %s, not %s", settings_arrows_name(st.arrows), a);
+        if (strcmp(st.arrows, a) != 0) {
+            fail("the arrow keys are %s, not %s", st.arrows, a);
         }
     } else if (sscanf(w, "screen %d", &x) == 1) {
         app_status_t st;
@@ -245,7 +244,7 @@ static void step(const step_t* s) {
     }
 }
 
-// Whether the next step is "frames" and the ST is not that far. The script's
+// Whether the next step is "frames" and the machine is not that far. The script's
 // clock stands still for as long.
 static bool holding(uint32_t ms) {
     static uint32_t from;
@@ -259,7 +258,7 @@ static bool holding(uint32_t ms) {
         return false;
     }
     if (from == 0) from = ms;
-    if (ms - from > 60000) fail("the ST has run %u frames, not %u", (unsigned)s.frames, n);
+    if (ms - from > 60000) fail("the machine has run %u frames, not %u", (unsigned)s.frames, n);
     held = ms - steps[step_at].at;
     return true;
 }

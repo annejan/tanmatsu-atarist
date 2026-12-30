@@ -27,7 +27,14 @@ static bool has_ending(const char* name, const char* ending) {
 
 static bool is_image(const char* name) {
     // (names with a dot in front: a Mac's own files, and the engine's)
-    return name[0] != '.' && (has_ending(name, "st") || has_ending(name, "msa") || has_ending(name, "stx"));
+    const char* dot = strrchr(name, '.');
+    if (name[0] == '.' || dot == NULL || dot[1] == '\0') return false;
+    const size_t n = strlen(dot + 1);
+    for (const char* e = DISKS_ENDINGS; e != NULL; e = strchr(e, ' ')) {
+        if (*e == ' ') e++;
+        if (strncasecmp(e, dot + 1, n) == 0 && (e[n] == ' ' || e[n] == '\0')) return true;
+    }
+    return false;
 }
 
 // Finds "Disk 2" in a name: where the word begins, where the number ends, and
@@ -104,7 +111,7 @@ static const char* find_in_zip(disk_set_t* set, const char* path) {
     }
     free(entries);
     if (count < 0) return "This is not a zip file, or it is damaged";
-    if (count == 0) return "There is no .st, .msa or .stx disk in this zip";
+    if (count == 0) return DISKS_NONE_IN_ZIP;
     set->count = count;
     qsort(set->disk, (size_t)count, sizeof(disk_t), in_order);
     return NULL;
@@ -117,7 +124,7 @@ const char* disks_find(disk_set_t* set, const char* path) {
     if (stat(path, &st) != 0 || strlen(path) >= DISKS_PATH_LEN) return "The file is not there";
     make_title(set, name);
     if (has_ending(name, "zip")) return find_in_zip(set, path);
-    if (!is_image(name)) return "This is not an Atari ST disk";
+    if (!is_image(name)) return DISKS_NOT_ONE;
 
     char folder[DISKS_PATH_LEN];
     snprintf(folder, sizeof(folder), "%.*s", (int)(name - path), path);
@@ -245,8 +252,9 @@ static bool copy_path(const disk_t* d, const char* folder, char* path, size_t si
     }
     while (n > 0 && name[n - 1] == '-') n--;
     strcpy(name + n, tail);
+    const char* dot = strrchr(d->name, '.');  // (is_image() found it)
     return snprintf(path, size, "%s/%s-%08lx.%s", folder, name, (unsigned long)id,
-                    has_ending(d->name, "stx") ? "stx" : "st") < (int)size;
+                    has_ending(d->name, "msa") ? "st" : dot + 1) < (int)size;
 }
 
 const char* disks_copy(const disk_set_t* set, int index, const char* folder, char* path, size_t size) {

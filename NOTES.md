@@ -73,9 +73,12 @@ named `SIDE2` (disk 1), `SIDE3` and `SIDE4` (disk 2) mark the sides.
 - Upstream stays unmodified, as submodules in `external/`. Of esp32emu only
   `musashi`, `emudbg`, `diskspace`, `z8530` and `am7990` are built.
 - Licence of the port: MIT.
-- One app for badge and PC: everything in `main/` but `main.c`, `badge.c`,
-  `start.c` and `entry.c` is in both builds, behind `main/plat.h` and the four
-  `tpk_menu_port_*` functions of the port kit's menu.
+- One app for badge and PC. `main/` is the ST. `frame/` is what any emulator on
+  the badge needs: start-up with its marks and crash report, card, picture,
+  sound, keys and USB (`badge.c`, `main.c`, `start.c`, `entry.c`), the same for the PC
+  (`host.c`), the script player, zip files, disk sets, safe files. It knows an app by its
+  `main/appconf.h` and `frame/app.h`. tanmatsu-atari8 uses it unchanged, by a submodule.
+  It should go to the port kit.
 - Data folder `/sd/atarist`: TOS images, `settings.txt`, `games/` (settings
   per game), `work/` (copies of the disks that the ST may write).
 - Machines: 520 ST, 1040 ST (default), ST with 4 MB, STE with 1 and 4 MB. A
@@ -163,7 +166,7 @@ the engine's own harness), `.stx` files, sound by ear.
 ## Badge protocol
 
 The worker that wrote this did not touch the badge. A test build plays
-`/sd/atarist/autorun.txt` once (the words are in `main/script.h`), keeps
+`/sd/atarist/autorun.txt` once (the words are in `frame/script.h`), keeps
 pictures and `record.txt` in `/sd/atarist` and goes back to the launcher.
 
 ## Builds
@@ -183,11 +186,11 @@ discarded sections only (0 bytes placed).
 
 - For an ST, STE, Mac, CPC, C64, MSX or 800XL: rlucencic's esp32* emulators are MIT, plain C components for the ESP32-P4 without board code, with a host harness; the caller gives memory and runs frames. Source: external/esp32ste/components/atari_st/include/st.h (7071242). Badge: no. Belongs: choosing.md.
 - Musashi links SoftFloat (its own licence, indemnity) also for a 68000: the instruction table names m68040_fpu_op0 and m68040_fpu_op1. `-Wl,--wrap` with empty functions cuts it without touching upstream. Source: main/machine.c, main/CMakeLists.txt. Badge: no. Belongs: scaffold/patching.md.
-- One script player in the app's shared code gives the PC and the badge the same unattended test, with the same file. Source: main/script.c, host/scripts/. Badge: no. Belongs: playtest.md.
+- One script player in the app's shared code gives the PC and the badge the same unattended test, with the same file. Source: frame/script.c, host/scripts/. Badge: no. Belongs: playtest.md.
 - A game that starts from the ST's desktop needs a double click, and two presses by hand or by pad are often too slow for it: give the double click a key and a button of its own. Source: main/control.c. Badge: no. Belongs: input.md.
 - Whether an ST program wants the mouse or the joystick can be read from what it told the keyboard processor, so the arrow keys can follow it. Source: main/machine.c machine_mouse_wanted(). Badge: no. Belongs: input.md.
 - A free ROM (EmuTOS, AltirraOS) can come as an `assets` file beside the app: no AppFS room, and its licence stays apart. Look in /sd/apps/<slug> and /int/apps/<slug>, after the player's own folder. Source: main/app.c find_tos(). Badge: no. Belongs: release.md.
-- Emulated floppies: write to a copy on the card, never to the player's file, and give the menu one row that throws the copies away. Source: main/disks.c. Badge: no. Belongs: storage-memory.md.
+- Emulated floppies: write to a copy on the card, never to the player's file, and give the menu one row that throws the copies away. Source: frame/disks.c. Badge: no. Belongs: storage-memory.md.
 
 ## The other Ataris: a plan, nothing started
 

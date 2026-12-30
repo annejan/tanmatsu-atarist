@@ -18,10 +18,10 @@
 //   button l|r down|up    and its buttons
 //   shot <name>           keeps the picture on the panel
 //   say <text>            a line in the log, with what the app is doing
-//   frames <n>            holds the script until the ST has run n frames, 60 s at
+//   frames <n>            holds the script until the machine has run n frames, 60 s at
 //                         most: unpacking the disks takes longer on the badge
-//   arrows joystick|mouse the run fails when the arrow keys are something else
-//   screen <w>            or when the ST's screen has another width
+//   arrows <what>         the run fails when the arrow keys are something else
+//   screen <w>            or when the machine's screen has another width
 //   end                   the run is over
 #pragma once
 

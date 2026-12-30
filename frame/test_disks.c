@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 // SPDX-License-Identifier: MIT
 //
-// Tests of main/zip.c and main/disks.c with files that test_disks.py made:
+// Tests of frame/zip.c and frame/disks.c with files that test_disks.py made:
 //   test_disks list <zip>             name size crc of each disk in it
 //   test_disks set <file>             the set that it belongs to
 //   test_disks copy <file> <folder>   the copies for the drive

@@ -54,7 +54,7 @@ make install DEVICE=tanmatsu RELEASE=1
 ```
 
 `make -C host` builds the same app for a PC, without a window: a script presses the keys and keeps
-pictures. `host/scripts` has examples; `main/script.h` has the words. `make -C host test` tests the zip
+pictures. `host/scripts` has examples; `frame/script.h` has the words. `make -C host test` tests the zip
 and disk code. `NOTES.md` has the decisions and what was measured.
 
 ## Licence

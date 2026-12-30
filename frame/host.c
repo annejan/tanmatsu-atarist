@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: MIT
 //
 // The app on the PC: the same files as on the badge, with this one in the
-// place of main/badge.c and the port kit's tpk_menu_badge.c. There is no
+// place of badge.c and the port kit's tpk_menu_badge.c. There is no
 // window: a script says what the player does and when, and which pictures to
 // keep. The clock is the script's, so a run is the same every time and
 // takes as long as the PC needs.
 //
-//   atarist-host <folder that is the card> <script> [folder for pictures] [sound.wav]
+//   <app>-host <folder that is the card> <script> [folder for pictures] [sound.wav]
 //
-// The words of the script are in main/script.h.
+// The words of the script are in script.h.
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -19,7 +19,6 @@
 #include "app.h"
 #include "plat.h"
 #include "script.h"
-#include "st.h"
 #include "tpk_menu.h"
 #include "tpk_menu_port.h"
 
@@ -100,7 +99,7 @@ const char* plat_card(void) {
 
 const char* plat_app_folder(int index) {
     static char folder[440];
-    snprintf(folder, sizeof(folder), "%s/apps/com.annejan.atarist", card);
+    snprintf(folder, sizeof(folder), "%s/apps/" APP_SLUG, card);
     return index == 0 ? folder : NULL;
 }
 
@@ -145,7 +144,7 @@ void plat_frame(int hz, bool drawn) {
     (void)drawn;
     static int16_t sound[2 * 1024];
     int            n;
-    while ((n = st_audio_render(sound, 1024)) > 0) {
+    while ((n = app_sound_render(sound, 1024)) > 0) {
         for (int i = 0; i < 2 * n; i++) wav_sum += sound[i] < 0 ? -sound[i] : sound[i];
         wav_frames += (uint32_t)n;
         if (wav != NULL) fwrite(sound, 4, (size_t)n, wav);
@@ -174,8 +173,8 @@ static void finish(void) {
     fwrite("RIFF", 1, 4, wav);
     put32(36 + 4 * wav_frames, wav);
     fwrite("WAVEfmt \x10\0\0\0\x01\0\x02\0", 1, 16, wav);
-    put32(ST_AUDIO_HZ, wav);
-    put32(4 * ST_AUDIO_HZ, wav);
+    put32(APP_SOUND_HZ, wav);
+    put32(4 * APP_SOUND_HZ, wav);
     fwrite("\x04\0\x10\0data", 1, 8, wav);
     put32(4 * wav_frames, wav);
     fclose(wav);
@@ -183,7 +182,7 @@ static void finish(void) {
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        printf("atarist-host <card folder> <script> [picture folder] [sound.wav]\n");
+        printf(APP_FOLDER "-host <card folder> <script> [picture folder] [sound.wav]\n");
         return 2;
     }
     snprintf(card, sizeof(card), "%s", argv[1]);

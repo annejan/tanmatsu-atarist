@@ -9,11 +9,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-
-// A picture for the ST's screen: the widest and the highest one there is
-// (medium resolution with its borders, high resolution)
-#define PLAT_PIC_W 832
-#define PLAT_PIC_H 400
+#include "appconf.h"  // PLAT_PIC_W, PLAT_PIC_H
 
 // The card's folder: "/sd"
 const char* plat_card(void);
@@ -22,7 +18,7 @@ const char* plat_card(void);
 // after the last one
 const char* plat_app_folder(int index);
 
-// A picture to draw the ST's screen into, that the panel does not hold now
+// A picture to draw the machine's screen into, that the panel does not hold now
 uint16_t* plat_picture(void);
 // Puts the top left w x h pixels of `from` on the panel, scaled. aspect: a
 // pixel's height over its width. max_scale: 0, or the largest factor.
@@ -32,11 +28,11 @@ void      plat_show(const uint16_t* from, int w, int h, float aspect, float max_
 uint16_t* plat_page(void);
 void      plat_page_show(const uint16_t* page);
 
-// The ST's sound plays, or it is quiet. After plat_sound(false) nothing calls
+// The machine's sound plays, or it is quiet. After plat_sound(false) nothing calls
 // the machine any more, until plat_sound(true).
 void plat_sound(bool on);
 void plat_volume(int percent);
-// After each of the ST's frames: waits until the next one is due
+// After each of the machine's frames: waits until the next one is due
 void plat_frame(int hz, bool drawn);
 // The sound runs short of frames: better not draw this one
 bool plat_late(void);

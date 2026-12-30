@@ -12,42 +12,42 @@
 #include <stdint.h>
 
 enum {
-    AST_STEP_ENTRY = 1,  // the first instruction of the app, before ESP-IDF's start
-    AST_STEP_MAIN,       // app_main() runs
-    AST_STEP_SETTINGS,   // the launcher's settings in flash
-    AST_STEP_BADGE,      // bsp_device_initialize(): I2C, panel, keys, sound, sensors
-    AST_STEP_CARD,       // the SD card
-    AST_STEP_REPORT,     // writes what the last run left
-    AST_STEP_SCREEN,     // the picture's buffers, the first black picture
-    AST_STEP_TASKS,      // the tasks of keys and game
-    AST_STEP_RUNNING,    // the start is over
+    START_STEP_ENTRY = 1,  // the first instruction of the app, before ESP-IDF's start
+    START_STEP_MAIN,       // app_main() runs
+    START_STEP_SETTINGS,   // the launcher's settings in flash
+    START_STEP_BADGE,      // bsp_device_initialize(): I2C, panel, keys, sound, sensors
+    START_STEP_CARD,       // the SD card
+    START_STEP_REPORT,     // writes what the last run left
+    START_STEP_SCREEN,     // the picture's buffers, the first black picture
+    START_STEP_TASKS,      // the tasks of keys and game
+    START_STEP_RUNNING,    // the start is over
 };
 
 // At its address in RTC memory a debugger can read it while the badge hangs.
 // Without the magic number no instruction of this app ran since the launcher.
 typedef struct {
-    uint32_t magic;  // AST_START_MAGIC
+    uint32_t magic;  // START_MAGIC
     uint32_t step;   // the step that runs, or ran last
-    uint32_t hung;   // AST_START_HUNG: the limit ended the last start in `step`
+    uint32_t hung;   // START_HUNG: the limit ended the last start in `step`
     uint32_t app;    // the first four bytes of the ELF's SHA-256
     uint32_t mepc, ra, state;  // of the main task when the limit came
     uint32_t code[16];         // code addresses on its stack
-} ast_start_t;
+} start_mark_t;
 
-#define AST_START_MAGIC 0x54535341u  // "ASST"
-#define AST_START_HUNG  0x474e5548u  // "HUNG"
+#define START_MAGIC 0x54535341u  // "ASST"
+#define START_HUNG  0x474e5548u  // "HUNG"
 
-extern ast_start_t ast_start;
+extern start_mark_t start_mark;
 
 // First thing in app_main(). True when the last start hung: this one is only
 // for the report.
-bool ast_start_begin(void);
+bool start_begin(void);
 
 // The next step begins. The limit counts from here, 20 seconds.
-void ast_start_step(uint32_t step);
+void start_step(uint32_t step);
 
 // This start only reports: if it hangs too the badge goes to the launcher.
-void ast_start_reporting(void);
+void start_reporting(void);
 
 // Logs where the last start hung, if it did.
-void ast_start_report(void);
+void start_report(void);

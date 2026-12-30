@@ -25,7 +25,7 @@ APP_DIR ?= /int/apps/$(APP_SLUG)
 
 # Build parameters
 # RELEASE=1: no log or console (sdkconfigs/release, which keeps the crash
-# record), in a build folder of its own, with AST_RELEASE defined.
+# record), in a build folder of its own, with APP_RELEASE defined.
 RELEASE ?= 0
 ifeq ($(RELEASE), 1)
 VARIANT := -release
@@ -59,7 +59,7 @@ else
 $(error "This port runs on the Tanmatsu only: DEVICE=tanmatsu")
 endif
 
-IDF_PARAMS := -B $(BUILD) -DAST_RELEASE=$(RELEASE) -DAST_TEST=$(TEST) -DDEVICE=$(DEVICE) -DSDKCONFIG_DEFAULTS="$(SDKCONFIG_DEFAULTS)" -DSDKCONFIG=$(SDKCONFIG) -DIDF_TARGET=$(IDF_TARGET)
+IDF_PARAMS := -B $(BUILD) -DAPP_RELEASE=$(RELEASE) -DAPP_TEST=$(TEST) -DDEVICE=$(DEVICE) -DSDKCONFIG_DEFAULTS="$(SDKCONFIG_DEFAULTS)" -DSDKCONFIG=$(SDKCONFIG) -DIDF_TARGET=$(IDF_TARGET)
 
 export IDF_PATH
 export IDF_TOOLS_PATH

@@ -17,7 +17,8 @@ BUILD   ?= build
 
 # The 68000 as the badge has it (sdkconfigs/general)
 ENGINE  := -DM68K_PREFETCH -DM68K_BUS_SLOTS -DM68K_DIVIDE_TIMING -DM68K_FAULT_ADDRESS -DEMUDBG_OFF
-INC     := -I$(ROOT)/main -I$(ST)/include -I$(KIT)/tpk_menu/include -I$(KIT)/tpk_menu/src -I$(KIT)/tpk_menu/test/stubs \
+FRAME   := $(ROOT)/frame
+INC     := -I$(ROOT)/main -I$(FRAME) -I$(ST)/include -I$(KIT)/tpk_menu/include -I$(KIT)/tpk_menu/src -I$(KIT)/tpk_menu/test/stubs \
            -I$(KIT)/tpk_badge_hid/include -I$(MANAGED)/badgeteam__badge-bsp -I$(MANAGED)/badgeteam__hid-host/include
 ENG_INC := -I$(ST)/include -I$(ST) -I$(EMU)/musashi -I$(EMU)/musashi/musashi -I$(EMU)/musashi/generated \
            -I$(EMU)/emudbg/include -I$(EMU)/diskspace/include -I$(EMU)/z8530/include -I$(EMU)/am7990/include
@@ -27,10 +28,11 @@ SAN     ?=
 CFLAGS  := -O2 -g -MMD -ffunction-sections -fdata-sections $(SAN)
 WARN    := -Wall -Wextra -Werror
 
-APP     := app.c control.c disks.c machine.c padmouse.c safefile.c script.c settings.c stmenu.c zip.c
+APP     := app.c control.c machine.c settings.c stmenu.c
+FRM     := disks.c padmouse.c safefile.c script.c zip.c host.c
 MENU    := tpk_menu.c tpk_menu_draw.c tpk_menu_font.c
 ENG     := $(filter-out tt%.c falcon%.c,$(notdir $(wildcard $(ST)/*.c)))
-OBJ     := $(APP:%.c=$(BUILD)/app/%.o) $(MENU:%.c=$(BUILD)/menu/%.o) $(ENG:%.c=$(BUILD)/st/%.o) $(BUILD)/host.o \
+OBJ     := $(APP:%.c=$(BUILD)/app/%.o) $(FRM:%.c=$(BUILD)/frame/%.o) $(MENU:%.c=$(BUILD)/menu/%.o) $(ENG:%.c=$(BUILD)/st/%.o) \
            $(BUILD)/m68k/m68kcpu.o $(BUILD)/m68k/m68kops.o $(BUILD)/m68k/m68kdasm.o $(BUILD)/m68k/m68k_dbg.o \
            $(BUILD)/chips/fat.o $(BUILD)/chips/z8530.o $(BUILD)/chips/am7990.o
 
@@ -38,11 +40,11 @@ all: $(BUILD)/atarist-host $(BUILD)/test_disks
 
 $(BUILD)/atarist-host: $(OBJ)
 	$(CC) $(CFLAGS) -Wl,--gc-sections,--wrap=m68040_fpu_op0,--wrap=m68040_fpu_op1 $^ -lm -o $@
-$(BUILD)/test_disks: test_disks.c $(ROOT)/main/zip.c $(ROOT)/main/disks.c $(ROOT)/main/zip.h $(ROOT)/main/disks.h
+$(BUILD)/test_disks: $(FRAME)/test_disks.c $(FRAME)/zip.c $(FRAME)/disks.c $(FRAME)/zip.h $(FRAME)/disks.h
 	@mkdir -p $(BUILD)
-	$(CC) -O1 -g $(WARN) -fsanitize=address,undefined -I$(ROOT)/main $(filter %.c,$^) -o $@
+	$(CC) -O1 -g $(WARN) -fsanitize=address,undefined -I$(ROOT)/main -I$(FRAME) $(filter %.c,$^) -o $@
 
-$(BUILD)/host.o: host.c
+$(BUILD)/frame/%.o: $(FRAME)/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(WARN) $(INC) -c $< -o $@
 $(BUILD)/app/%.o: $(ROOT)/main/%.c
@@ -74,7 +76,7 @@ $(BUILD)/chips/%.o: $(EMU)/am7990/%.c
 	$(CC) $(CFLAGS) -w $(ENG_INC) -c $< -o $@
 
 test: $(BUILD)/test_disks
-	python3 -I test_disks.py $(BUILD)/test_disks
+	python3 -I $(FRAME)/test_disks.py $(BUILD)/test_disks
 
 run: $(BUILD)/atarist-host
 	$(BUILD)/atarist-host $(CARD) $(SCRIPT) $(SHOTS)

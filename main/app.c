@@ -21,7 +21,7 @@
 #include "tpk_menu.h"
 #include "tpk_menu_port.h"
 
-#define APP_FOLDER "atarist"  // on the card
+_Static_assert(APP_SOUND_HZ == ST_AUDIO_HZ, "appconf.h");
 
 static settings_t      all;
 static game_settings_t own;
@@ -31,7 +31,7 @@ static disk_set_t      set;
 static tos_t           tos[TOS_MAX];
 static int             tos_count;
 static char            path[SETTINGS_PATH_LEN];
-static app_status_t    status = {.machine = -1, .drive = {-1, -1}};
+static app_status_t    status = {.machine = "none", .arrows = "joystick", .drive = {-1, -1}};
 static stmenu_host_t   menu;
 
 static struct {
@@ -191,7 +191,7 @@ static const char* start_machine(void) {
         }
     }
     const char* why = machine_start(own.machine, own.mono, &tos[machine_pick_tos(own.machine, tos, tos_count, all.tos)]);
-    status.machine  = why == NULL ? own.machine : -1;
+    status.machine  = why == NULL ? machine_name(own.machine) : "none";
     return why;
 }
 
@@ -201,7 +201,7 @@ static int arrows_now(void) {
 }
 
 static void other_arrows(void) {
-    own.arrows = status.arrows == ARROWS_MOUSE ? ARROWS_JOYSTICK : ARROWS_MOUSE;
+    own.arrows = arrows_now() == ARROWS_MOUSE ? ARROWS_JOYSTICK : ARROWS_MOUSE;
     own_dirty  = true;
     say(own.arrows == ARROWS_MOUSE ? "Arrow keys: mouse" : "Arrow keys: joystick");
 }
@@ -270,8 +270,9 @@ static stmenu_did_t run(void) {
         }
         if (key_frames > 0 && --key_frames == 0) st_key(menu.key, false);
 
-        status.arrows = arrows_now();
-        control_arrows(status.arrows);
+        const int arrows = arrows_now();
+        status.arrows    = settings_arrows_name(arrows);
+        control_arrows(arrows);
         control_t in;
         control_frame(&in, 1000000 / hz, status.w >= 640);
         // Joystick 1: port 0 is the mouse's
@@ -313,6 +314,14 @@ static stmenu_did_t run(void) {
 }
 
 // ---- From the start -------------------------------------------------------------------
+
+int app_sound_render(int16_t* to, int frames) {
+    return st_audio_render(to, frames);
+}
+
+int app_sound_pending(void) {
+    return st_audio_pending();
+}
 
 void app_status(app_status_t* out) {
     status.drive[0] = menu.drive[0];
@@ -376,7 +385,7 @@ static void first_path(void) {
 
 void app_run(bool card) {
     static tpk_menu_config_t config = {
-        .machine = "Atari ST",
+        .machine = APP_NAME,
         .picture = plat_page,
         .show    = plat_page_show,
         .volume  = stmenu_volume_key,

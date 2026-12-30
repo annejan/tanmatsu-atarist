@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 # SPDX-License-Identifier: MIT
 #
-# Makes zips and disk images and checks what main/zip.c and main/disks.c make
+# Makes zips and disk images and checks what frame/zip.c and frame/disks.c make
 # of them, against Python's own zlib.   python3 -I test_disks.py build/test_disks
 import io, os, pathlib, random, subprocess, sys, tempfile, zipfile, zlib
 

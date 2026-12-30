@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 // SPDX-License-Identifier: MIT
 //
-// A gamepad's stick as the ST's mouse: counts by time, so the pointer is as
+// A gamepad's stick as the machine's mouse: counts by time, so the pointer is as
 // fast at 25 frames a second as at 50. From tanmatsu-amiga-menu
 // (components/port/padmouse.h), whose author gives it here under MIT.
 //

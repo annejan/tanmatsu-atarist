@@ -25,14 +25,14 @@
 
 extern void call_start_cpu0(void);
 
-void IRAM_ATTR __attribute__((noreturn)) ast_call_start_cpu0(void) {
+void IRAM_ATTR __attribute__((noreturn)) frame_call_start_cpu0(void) {
     Cache_Invalidate_Addr(CACHE_MAP_MASK, SOC_IROM_LOW, FLASH_WINDOW);
     // The first mark of the start (start.h). What a start that hung left stays
-    // for ast_start_begin().
-    if (ast_start.magic != AST_START_MAGIC || ast_start.hung != AST_START_HUNG) {
-        ast_start.magic = AST_START_MAGIC;
-        ast_start.step  = AST_STEP_ENTRY;
-        ast_start.hung  = 0;
+    // for start_begin().
+    if (start_mark.magic != START_MAGIC || start_mark.hung != START_HUNG) {
+        start_mark.magic = START_MAGIC;
+        start_mark.step  = START_STEP_ENTRY;
+        start_mark.hung  = 0;
     }
     call_start_cpu0();
     __builtin_unreachable();

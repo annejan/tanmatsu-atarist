@@ -4,7 +4,7 @@
 // See badge.h. After tanmatsu-picodrive's main.c, and the port kit's
 // tpk_menu_badge.c for the input.
 //
-// Core 0 has the ST (the main task); core 1 has the picture (tpk_display),
+// Core 0 has the machine (the main task); core 1 has the picture (tpk_display),
 // the sound (the task below and tpk_audio's) and USB.
 
 #include "badge.h"
@@ -29,7 +29,6 @@
 #include "freertos/timers.h"
 #include "plat.h"
 #include "script.h"
-#include "st.h"
 #include "tpk_audio.h"
 #include "tpk_audio_ring.h"
 #include "tpk_crashlog.h"
@@ -39,7 +38,7 @@
 #include "tpk_menu_port.h"
 #include "tpk_sdlog.h"
 
-static const char TAG[] = "atarist";
+static const char TAG[] = "app";
 
 static QueueHandle_t input_queue;
 
@@ -95,8 +94,8 @@ void plat_page_show(const uint16_t* page) {
 
 // ---- The sound --------------------------------------------------------------------
 
-// The ST's sound chips run in a task of their own, behind the machine, at
-// ST_AUDIO_HZ (25033 Hz). This task brings it to the codec's rate and is the
+// The machine's sound chips run in a task of their own, behind it, at
+// APP_SOUND_HZ. This task brings it to the codec's rate and is the
 // only one that writes the ring; the ring's high mark holds it back, and the
 // machine waits for it (plat_frame()): the codec keeps the time.
 #define CHUNK 256
@@ -104,7 +103,7 @@ void plat_page_show(const uint16_t* page) {
 static struct {
     TaskHandle_t task;
     atomic_bool  on, running;
-    uint32_t     step;  // ST frames for a codec frame, 16.16
+    uint32_t     step;  // frames in for a codec frame, 16.16
 } sound;
 
 static void sound_task(void* arg) {
@@ -128,7 +127,7 @@ static void sound_task(void* arg) {
             tpk_audio_ring_write(out, CHUNK);
             continue;
         }
-        const int n = st_audio_render(in + 2, CHUNK);
+        const int n = app_sound_render(in + 2, CHUNK);
         if (n <= 0) {
             vTaskDelay(1);
             continue;
@@ -162,7 +161,7 @@ bool plat_late(void) {
 
 // ---- Time -------------------------------------------------------------------------
 
-// For the heartbeat's line: how long the ST and its picture took, without the
+// For the heartbeat's line: how long the machine and its picture took, without the
 // waits
 static struct {
     int64_t  from;
@@ -187,8 +186,8 @@ void plat_frame(int hz, bool drawn) {
         if (drawn) work.drawn++;
     }
     // One frame and a half ahead of the sound task, no more
-    const int ahead = ST_AUDIO_HZ * 3 / (2 * hz);
-    while (st_audio_pending() > ahead) {
+    const int ahead = APP_SOUND_HZ * 3 / (2 * hz);
+    while (app_sound_pending() > ahead) {
         vTaskDelay(1);
         if (esp_timer_get_time() - now > 200000) break;  // (the codec stands still: go on without it)
     }
@@ -204,7 +203,7 @@ static void beat(char* text, size_t size) {
     tpk_display_stats_t shown;
     tpk_display_get_stats(&shown);
     const uint32_t n = work.frames - frames;
-    snprintf(text, size, "ST %u frames, %u drawn, %u us each, longest %u us; sound ring %u, ran dry %u; pictures %u",
+    snprintf(text, size, APP_MACHINE " %u frames, %u drawn, %u us each, longest %u us; sound ring %u, ran dry %u; pictures %u",
              (unsigned)n, (unsigned)(work.drawn - drawn), n > 0 ? (unsigned)((work.us - us) / n) : 0,
              (unsigned)work.longest, (unsigned)tpk_audio_ring_level(), (unsigned)(under - underruns),
              (unsigned)shown.presented);
@@ -221,7 +220,7 @@ uint32_t tpk_menu_port_ms(void) {
     return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
-#ifdef AST_TEST
+#ifdef APP_TEST
 static uint32_t script_from;
 static void     script_go(void) {
     if (script_running()) script_due(tpk_menu_port_ms() - script_from);
@@ -229,7 +228,7 @@ static void     script_go(void) {
 #endif
 
 bool tpk_menu_port_event(bsp_input_event_t* event) {
-#ifdef AST_TEST
+#ifdef APP_TEST
     script_go();
     if (script_event(event)) return true;
 #endif
@@ -255,7 +254,7 @@ void tpk_menu_port_usb(tpk_menu_usb_t* usb) {
     x      = state.mouse_x;
     y      = state.mouse_y;
     scroll = state.mouse_scroll;
-#ifdef AST_TEST
+#ifdef APP_TEST
     script_usb(usb);
 #endif
 }
@@ -267,7 +266,7 @@ void tpk_menu_port_wait(void) {
 
 // The BSP reads the keyboard in a task without priority: beside an emulator
 // it would not run and no key would arrive. The volume-down key comes by way
-// of the timer task. Both go above the ST, the picture and the sound.
+// of the timer task. Both go above the machine, the picture and the sound.
 static void raise_key_tasks(void) {
     char name[configMAX_TASK_NAME_LEN];  // FreeRTOS cuts the name to this
     strlcpy(name, "Tanmatsu coprocessor interrupt task", sizeof(name));
@@ -284,7 +283,7 @@ const char* plat_card(void) {
 }
 
 const char* plat_app_folder(int index) {
-    static const char* const folders[] = {BADGE_CARD "/apps/com.annejan.atarist", "/int/apps/com.annejan.atarist"};
+    static const char* const folders[] = {BADGE_CARD "/apps/" APP_SLUG "", "/int/apps/" APP_SLUG ""};
     return index < 2 ? folders[index] : NULL;
 }
 
@@ -302,14 +301,14 @@ bool badge_start(void) {
     raise_key_tasks();
     if (tpk_audio_ring_start() != ESP_OK) return false;
     const uint32_t rate = tpk_audio_ring_measure_rate();
-    sound.step          = (uint32_t)(((uint64_t)ST_AUDIO_HZ << 16) / rate);
+    sound.step          = (uint32_t)(((uint64_t)APP_SOUND_HZ << 16) / rate);
     ESP_LOGI(TAG, "Sound at %u Hz", (unsigned)rate);
-    if (xTaskCreatePinnedToCore(sound_task, "st-sound", 4096, NULL, 6, &sound.task, 1) != pdPASS) return false;
+    if (xTaskCreatePinnedToCore(sound_task, "app-sound", 4096, NULL, 6, &sound.task, 1) != pdPASS) return false;
 
     tpk_heartbeat_watch_stack(xTaskGetCurrentTaskHandle());
     tpk_heartbeat_watch_stack(sound.task);
     tpk_heartbeat_set_extra(beat);
-#ifndef AST_RELEASE
+#ifndef APP_RELEASE
     tpk_heartbeat_start(5);
 #endif
 
@@ -317,7 +316,7 @@ bool badge_start(void) {
         ESP_LOGW(TAG, "No USB host");
         bsp_power_set_usb_host_boost_enabled(false);
     }
-#ifdef AST_TEST
+#ifdef APP_TEST
     // Read once: the start after the test is a player's
     if (script_load(BADGE_FOLDER "/autorun.txt")) {
         remove(BADGE_FOLDER "/autorun.txt");
@@ -347,13 +346,13 @@ void plat_leave(void) {
     for (;;) vTaskDelay(portMAX_DELAY);
 }
 
-#ifdef AST_TEST
+#ifdef APP_TEST
 void script_shot(const char* name) {
     char path[120];
     snprintf(path, sizeof(path), BADGE_FOLDER "/%s.shot", name);
     const esp_err_t err = tpk_display_dump(path, false);
     tpk_heartbeat_note("shot %s: %s", name, esp_err_to_name(err));
-    work.from = 0;  // (the write is no work of the ST)
+    work.from = 0;  // (the write is no work of the machine)
 }
 
 void script_log(const char* line) {
