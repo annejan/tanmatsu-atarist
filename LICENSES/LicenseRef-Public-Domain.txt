@@ -1,0 +1,5 @@
+The 8x8 font in frame/font8x8.h is in the public domain. It is font8x8_basic
+by Daniel Hepper (https://github.com/dhepper/font8x8), made from Marcel
+Sondaar's copy of the public domain VGA fonts of IBM. Its header says:
+
+    License: Public Domain

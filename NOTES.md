@@ -116,44 +116,36 @@ upstream.
 
 ## EmuTOS as the ROM that comes with the app
 
-Tried on the PC: EmuTOS 1.4 `etos192us.img` as an ST and `etos256us.img` as an
-STE, colour and black and white, all four reach the desktop. Their Finest Hour
-starts and flies with `etos192us.img`.
+Agreed with the coordinator for 0.1.0. Tried on the PC: EmuTOS 1.4 `etos192us.img` as an ST and
+`etos256us.img` as an STE, colour and black and white, all four reach the desktop. Their
+Finest Hour starts and flies with `etos192us.img`. Not tried on the badge.
 
 - **As a file beside the app, not in the binary.** The app repository's
   `assets` puts files in `/sd/apps/com.annejan.atarist` or
-  `/int/apps/com.annejan.atarist`. The app already looks there, after the
-  player's own folder: `find_tos()` in `main/app.c`, `plat_app_folder()`.
+  `/int/apps/com.annejan.atarist`. `find_tos()` in `main/app.c` looks there after the
+  player's own folder, and only when a machine has no TOS yet.
 - **Size:** 196,608 and 262,144 bytes on the card or in `/int`; nothing in
   the app itself. In the binary they would be 115,399 and 150,693 bytes
   deflated.
+- **Which language:** `us`. The badge's keys have American letters. The `us` images are
+  made for 60 Hz, but the engine sets the machine to 50 Hz: 251 frames in 5 s with the `us` and with the `uk`
+  images, for the ST and the STE.
 - **Licence:** GPL-2.0-or-later, its own program for the emulated machine; the
   port stays MIT. GPL-2 section 3 wants the source with it. Its last
-  paragraph accepts the source at the same place as the binary: put the
-  official source archive of 1.4 in the app's folder in the app repository (no
-  `assets` entry, so the badge does not fetch it), `EMUTOS-LICENSE.txt` as an
-  asset beside the images, and name EmuTOS, its version and the source in
-  `LICENSE` and on the menu's page. `license_type` gets
-  `AND GPL-2.0-or-later`.
-- **Which language:** the `uk` images are English and PAL, which fits the 50 Hz
-  start; only `us` was tried.
-- **The source archive:** SourceForge refused the question (403); the project's
-  own GitHub repository `emutos/emutos` is an official source too. Its tag
-  `VERSION_1_4` (978e375, 2025-06-07) has all sources, `Makefile`,
-  `release.mk`, the tools and `doc/license.txt`: 1,251,432 bytes as a
-  `git archive` tar.gz. That is "complete corresponding source" with the
-  "scripts used to control compilation" of GPL-2 section 3, so the archive is
-  enough when it lies in the same place as the images. A link to GitHub alone
-  is weaker than the licence's words. Not proven: that the official images
-  were built from exactly this tag. The images carry no version number, and
-  they were not built again to compare.
-- **Open:** whether the app repository's maintainers want the archive there;
-  the owner's word on shipping EmuTOS.
-- The images are not in git. A script would fetch the official packages with
-  these SHA-256 sums: `emutos-192k-1.4.zip`
-  59abac06a2d29b0864c5a7cfb2af65f022c337aed34188e174a9a08cc737e4bc,
-  `emutos-256k-1.4.zip`
-  aadd90cf0c99925d3f2943149dd51ee4deb6015aefe22ade4a5e6c04fb6f2e9d.
+  paragraph accepts the source at the same place as the binary. So `emutos-src-1.4.tar.gz` is an asset of the
+  release, and lies in the app's folder in the app repository (without an `assets` entry: the badge does not fetch
+  it). `EMUTOS-LICENSE.txt` goes with the images, and `LICENSE` names EmuTOS, its version and its source.
+- **The source archive** is the project's own (SourceForge, 1,299,705 bytes). Its 519 files are the same as
+  those of the tag `VERSION_1_4` (978e375, 2025-06-07) of `github.com/emutos/emutos`, byte for byte: sources, `Makefile`,
+  `release.mk`, the tools and `doc/license.txt`. Not proven: that the official images were built from it. They were
+  not built again to compare; the package's readme names GCC 4.6.4.
+- `tools/get-emutos.sh` gets the three official packages, checks their SHA-256 sums and takes the four files out.
+  The images are not in git. CI runs it in every run, so that a download that fails shows before a tag.
+- **An empty card.** The list of files had only `games/` and `work/` in it, the app's own folders, and the way to the desktop was behind
+  Esc. Now the menu comes first when there is nothing to choose, with *Start without a disk* chosen and a line that says where disks go
+  (`disks_any()`, `gamemenu_t.no_files`). `make -C host emutos` does this start by the keys, by a gamepad and by a mouse.
+- **Open:** the owner's word on shipping EmuTOS, which goes with their word on the release, and whether the app repository's maintainers want
+  the source archive there.
 
 ## Checked on the PC
 
@@ -216,7 +208,7 @@ was repaired):
 
 ## The STE's picture registers
 
-The branch `ste-line-registers`, from test build 5 on. The STE has two registers that a
+From test build 5 on. The STE has two registers that a
 demo rewrites from line to line: the fine scroll (`$FF8265`) and the line offset
 (`$FF820F`, words added after a line). The engine copied both once a frame.
 
@@ -252,7 +244,7 @@ engine counts 4 cycles less than Hatari for a write, so its limits are 52 and 37
   in Talk Talk 2 is in the middle only now).
 - Cost for one frame on the PC (user time, best of 5): ST +0.4% (460 to 462 us, 569 to
   571 us, within the spread), STE +0.2% and +0.3%, Save The Earth +4.9% (317 to 332 us).
-  Not measured on the badge.
+  On the badge: "test build 6", below.
 - Not done: `$FF8264` (fine scroll without the extra fetch); the engine ignores it. The
   two demos traced that write it (Pacemaker, The Art of Profanity) write 0. A line of 230 bytes with fine scroll reads 8 bytes
   more here and 2 more in Hatari.
@@ -372,6 +364,38 @@ script's own words:
 A script has to move the pointer by ST frames, or to a place, and not by
 milliseconds. That is still to do. The owner plays by hand first.
 
+## On the badge: 2026-12-30, test build 6 (4cd053e)
+
+The coordinator ran `host/scripts/speed.txt`, in 175 s: TOS 1.02 for the ST, 1.62 for the STE. The time is that of one
+frame with its picture and its sound data. "Dry" counts blocks for which the sound had no data.
+
+| Part | Frames | Drawn | Mean | Longest | Longer than a frame lasts | Dry | Slowest sound |
+|---|---|---|---|---|---|---|---|
+| SaboTagE: TOS looks for a hard disk | 499 | 5 | 12.2 ms | 15.0 ms | 0 | 151, at the start | 100% |
+| SaboTagE: loads | 984 | 2 | 7.5 ms | 14.0 ms | 0 | 0 | 100% |
+| SaboTagE: first part | 1258 | 166 | 8.0 ms | 15.7 ms | 0 | 0 | 100% |
+| SaboTagE: colours in every line | 778 | 224 | 11.0 ms | 18.1 ms | 1 | 0 | 100% |
+| FirST Love: loads | 406 | 31 | 7.3 ms | 18.4 ms | 2 | 54 | 95% |
+| FirST Love | 598 | 337 | 10.5 ms | 15.1 ms | 0 | 0 | 100% |
+| Their Finest Hour: menus, loading | 3861 | 818 | 9.3 ms | 17.2 ms | 0 | 95 | 100% |
+| Their Finest Hour: the flight | 330 | 72 | 9.2 ms | 13.6 ms | 0 | 0 | 100% |
+
+- The colours in every line took 15.0 to 17.7 ms with revision 4; the estimate for this build was 10.5 to 11.5.
+- The only gaps are at the start of a part and after a picture that the script keeps.
+- Free at the start: 196,187 bytes of internal RAM, 28,416,116 bytes of PSRAM.
+- The owner said of revision 4 that FirST Love, Darwins Dilemma and SaboTagE look and sound nice, SaboTagE "a bit crunchy", and
+  that changing demos in the menu "is super". Nobody has heard SaboTagE with this build yet.
+
+## Release 0.1.0
+
+The code is that of test build 6 and one change: the menu comes first when the card has nothing to choose ("EmuTOS", above).
+The six scripts give the same 50 pictures as test build 6 on the PC. Not on a badge before the release: this build,
+EmuTOS, a gamepad, a mouse, a USB keyboard, black and white, medium resolution, saving on a disk. `.stx` files were not tried
+anywhere.
+
+What must be public before the tag: nothing but this repository. Its submodules are (port kit v0.2.1, esp32ste 7071242, esp32emu
+5bd89db). tanmatsu-atari8 needs this repository public first, with the commit that it names.
+
 ## Builds
 
 | Build | Size | 64 KB pages of 128 in AppFS | State |
@@ -388,7 +412,7 @@ milliseconds. That is still to do. The owner plays by hand first.
 | test 4, 2026-12-30 | 1,476,304 bytes | c1a5931, never on a badge |
 | release 4, 2026-12-30 | 1,462,016 bytes | c1a5931, never on a badge |
 | test 5, 2026-12-30 | 1,476,656 bytes | 3d4753b (branch `ste-line-registers`), never on a badge |
-| test 6, 2026-12-30 | 1,478,192 bytes | 4cd053e (the same branch), never on a badge |
+| test 6, 2026-12-30 | 1,478,192 bytes | 4cd053e (the same branch), on the badge: "On the badge", test build 6 |
 
 All pass `tools/check-page-tail.py` and `tools/check-softfloat.sh`. Of the
 size, the 68000's instructions are 886 KB. Internal RAM: 123 KB of code (41 KB of it
@@ -403,7 +427,8 @@ discarded sections only (0 bytes placed).
 - One script player in the app's shared code gives the PC and the badge the same unattended test, with the same file. Source: frame/script.c, host/scripts/. Badge: no. Belongs: playtest.md.
 - A game that starts from the ST's desktop needs a double click, and two presses by hand or by pad are often too slow for it: give the double click a key and a button of its own. Source: main/control.c. Badge: no. Belongs: input.md.
 - Whether an ST program wants the mouse or the joystick can be read from what it told the keyboard processor, so the arrow keys can follow it. Source: main/machine.c machine_mouse_wanted(). Badge: no. Belongs: input.md.
-- A free ROM (EmuTOS, AltirraOS) can come as an `assets` file beside the app: no AppFS room, and its licence stays apart. Look in /sd/apps/<slug> and /int/apps/<slug>, after the player's own folder. Source: main/app.c find_tos(). Badge: no. Belongs: release.md.
+- A free ROM (EmuTOS, AltirraOS) can come as an `assets` file beside the app: no AppFS room, and its licence stays apart. Look in /sd/apps/<slug> and /int/apps/<slug>, after the player's own folder. For GPL files the project's own source archive goes beside them; compare it with the tag. Source: main/app.c find_tos(), tools/get-emutos.sh. Badge: no. Belongs: release.md.
+- Start the app once with an empty card before the first release: the list of files had only the app's own folders in it, and the way on was behind Esc. Show the menu first when there is nothing to choose, with a line that says where the files go. Source: frame/disks.c disks_any(), host/scripts/emutos-keys.txt. Badge: no. Belongs: release.md.
 - Emulated floppies: write to a copy on the card, never to the player's file, and give the menu one row that throws the copies away. Source: frame/disks.c. Badge: no. Belongs: storage-memory.md.
 - An emulator's input call may send a message to the machine each time. Call it on a change only, and look up when the real chip repeats a state (after a reset, after a mode command). Source: main/machine.c machine_joystick(), host/test_keyboard.py. Badge: no. Belongs: input.md.
 - A ROM of 100 bytes made by the test shows what a chip sends, without any file of the owner's. Source: host/test_keyboard.py. Badge: no. Belongs: playtest.md.
@@ -414,15 +439,16 @@ discarded sections only (0 bytes placed).
 - A script's line "in the cockpit" is its own word, not a proof: only the picture shows where the game is. Source: NOTES.md "On the badge". Badge: yes. Belongs: playtest.md.
 - A whole Atari ST at 8 MHz (Musashi, esp32ste) takes 8.4 to 12.5 ms of a 20 ms frame on the P4 at 360 MHz with 41 KB of it in internal RAM. Source: NOTES.md "On the badge". Badge: yes. Belongs: performance.md.
 - "Disks" is a word: a search for "disk" and a letter took "Two Disks (Disk 1 of 2)" for disk S. Source: frame/disks.c find_number(). Badge: no. Belongs: storage-memory.md.
-
-- A register that the engine takes once a frame may count line by line on the machine. Log each write with its line and cycle before the repair: the log shows for which line a value is meant. Source: patches/esp32ste-video.patch. Badge: no. Belongs: playtest.md.
+- A register that the engine takes once a frame may count line by line on the machine. Log each write with its line and cycle before the repair: the log shows for which line a value is meant. Source: patches/esp32ste-video.patch, NOTES.md "The STE's picture registers". Badge: no. Belongs: playtest.md.
 - To test one file of an emulator cycle by cycle, `#include` it in a test that supplies the CPU's clock itself, and run the same test on the unpatched file: it must fail there. Source: host/test_video.c. Badge: no. Belongs: playtest.md.
-- Before the search for slow frames in a game, look at which windows of the record have a line of the test itself in them: a note or a picture written by the game's task is a frame of 38 to 138 ms. Write them in a task of their own. Source: frame/badge.c note(), NOTES.md "Where the time goes". Badge: yes (found in a record). Belongs: playtest.md.
-- When the PC's time per frame has the same shape as the badge's, callgrind on 60 of those frames names the cause: here nine small functions for each palette write. valgrind's `--toggle-collect` on a wrapper of the frame function takes only those frames. Source: NOTES.md "Where the time goes". Badge: no. Belongs: performance.md.
-- An accessor that builds a whole register for one flag is a hot spot in Musashi: read `FLAG_S`, not `m68k_get_reg(M68K_REG_SR)`. Source: patches/esp32ste-mem.patch. Badge: no. Belongs: performance.md.
-- Sound of a machine that is too slow: stretch it by the ring's level below the low mark, with a largest step, in place of gaps; end the range above one block of the codec. A small model on the PC finds the wrong constants. Source: frame/soundpace.h, frame/test_soundpace.c. Badge: no. Belongs: audio.md.
-- Move an emulated pointer by a way (`mouse 0 10`), not by a key's time, where a script has to hit a line of text. Source: host/scripts/speed.txt. Badge: no. Belongs: playtest.md.
-- A change of one file of a component that is a submodule: patch a copy at configure time, take the original out of the target's SOURCES and put the copy in. With the same file name the linker fragments still match. Source: main/CMakeLists.txt. Badge: no. Belongs: scaffold/patching.md.
+- Before the search for slow frames in a game, look at which windows of the record have a line of the test itself in them: a note or a picture written by the game's task is a frame of 38 to 138 ms. Write them in a task of their own. Source: frame/badge.c note(), NOTES.md "Where the time goes". Badge: yes: with a task for the notes 1 of 778 frames was too long. Belongs: playtest.md.
+- When the PC's time per frame has the same shape as the badge's, callgrind on 60 of those frames names the cause: here nine small functions for each palette write. valgrind's `--toggle-collect` on a wrapper of the frame function takes only those frames. The PC's gain foretold the badge's: 10.5 to 11.5 ms estimated, 11.0 measured, from 15.0 to 17.7. Source: NOTES.md "Where the time goes", "test build 6". Badge: yes. Belongs: performance.md.
+- A demo that writes the palette all along each line makes about 10,000 writes to one chip a frame. Such a write needs a way of its own through the memory code: work out its place in the line once for an instruction, not for each word, and test one flag, not nine functions. Source: patches/esp32ste-mem.patch, patches/esp32ste-buspos.patch (a11ea17). Badge: yes. Belongs: performance.md.
+- An accessor that builds a whole register for one flag is a hot spot in Musashi: read `FLAG_S`, not `m68k_get_reg(M68K_REG_SR)`. Source: patches/esp32ste-mem.patch. Badge: yes. Belongs: performance.md.
+- Sound of a machine that is too slow: stretch it by the ring's level below the low mark, with a largest step, in place of gaps; end the range above one block of the codec. A small model on the PC finds the wrong constants. Source: frame/soundpace.h, frame/test_soundpace.c. Badge: yes, it ran; the badge was fast enough to need it once (95%, while a demo loads). Belongs: audio.md.
+- Move an emulated pointer by a way (`mouse 0 10`), not by a key's time, where a script has to hit a line of text. Source: host/scripts/speed.txt. Badge: yes. Belongs: playtest.md.
+- A chip that takes the bus costs time for the change over too, not only for its own accesses: 4 cycles when the ST's blitter takes it and 4 when it gives it back. Without them a full-screen demo drifts by 8 cycles in every line and its picture is noise. Garbled pictures that begin with a blit in every line point here. Source: patches/esp32ste-blitter.patch, NOTES.md "The blitter takes the bus for 8 cycles". Badge: no. Belongs: playtest.md.
+- A change of one file of a component that is a submodule: patch a copy at configure time, take the original out of the target's SOURCES and put the copy in. With the same file name the linker fragments still match. Source: main/CMakeLists.txt. Badge: yes. Belongs: scaffold/patching.md.
 
 ## For the port kit
 

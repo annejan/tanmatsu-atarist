@@ -82,7 +82,7 @@ static void menu_page(const gamemenu_t* m, gamemenu_page_t* p, char values[2][40
     p->count          = 0;
     if (!m->running) {
         gamemenu_add(p, ROW_BACK, "Back to the list");
-        gamemenu_add(p, ROW_WITHOUT, m->without);
+        gamemenu_add(p, ROW_WITHOUT, m->without)->help = m->no_files;
         gamemenu_add(p, ROW_OPTIONS, "Options");
         gamemenu_add(p, ROW_LEAVE, "Leave");
         return;
@@ -120,7 +120,7 @@ static const char* turn_disk(drives_t* d, int drive, int step) {
 
 gamemenu_did_t gamemenu_run(gamemenu_t* m) {
     drives_t* d   = m->drives;
-    int       row = 0, option_row = 0;
+    int       row = !m->running && m->no_files != NULL ? 1 : 0, option_row = 0;  // (1: "Start without a disk")
     for (;;) {
         gamemenu_page_t p;
         char            values[2][40];
@@ -174,8 +174,8 @@ gamemenu_did_t gamemenu_run(gamemenu_t* m) {
 }
 
 gamemenu_did_t gamemenu_start(gamemenu_t* m) {
-    for (;;) {
-        if (tpk_menu_pick(m->path, m->path_size, DISKS_TYPES) == TPK_CHOOSE) return GAMEMENU_OTHER;
+    for (bool list = m->no_files == NULL;; list = true) {
+        if (list && tpk_menu_pick(m->path, m->path_size, DISKS_TYPES) == TPK_CHOOSE) return GAMEMENU_OTHER;
         // Back, or the power button: the menu behind the list
         const gamemenu_did_t did = gamemenu_run(m);
         if (did != GAMEMENU_BACK) return did;

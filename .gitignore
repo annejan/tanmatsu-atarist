@@ -10,3 +10,4 @@ sdkconfig_*
 .IDF_TOOLS_PATH
 badgelink/
 __pycache__/
+/dist/

@@ -1,0 +1,25 @@
+# An empty card and EmuTOS, with a mouse and the power button: the menu comes first, the desktop
+# of EmuTOS starts, Options, Leave. The last line fails the run when the app is
+# still there. "make emutos" in host/ runs it.
+300 mouse -900 -900
++50 mouse 200 115
++100 shot 0
++150 button l down
++60 button l up
++6000 screen 320
++0 shot 1
++0 power
++200 mouse -900 -900
++50 mouse 200 195
++100 shot 2
++150 button l down
++60 button l up
++300 shot 3
++0 button r down
++60 button r up
++200 mouse -900 -900
++50 mouse 200 275
++100 shot 4
++150 button l down
++60 button l up
++2000 screen 1

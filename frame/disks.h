@@ -39,6 +39,10 @@ typedef struct {
 // not: a text that stays.
 const char* disks_find(disk_set_t* set, const char* path);
 
+// Is there anything to choose in the app's own folder: a disk, a zip, or a
+// folder that the app did not make itself (games, work)?
+bool disks_any(const char* folder);
+
 // Only this one of the set, with the title as it is: for files that do not
 // belong together after all
 void disks_only(disk_set_t* set, int index);

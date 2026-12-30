@@ -295,12 +295,10 @@ static void first_path(void) {
         snprintf(path, sizeof(path), "%s", all.game);
         return;
     }
-    static const char* const folders[] = {"/roms/atarist", "/" APP_FOLDER};
-    for (int i = 0; i < 2; i++) {
-        snprintf(path, sizeof(path), "%s%s", plat_card(), folders[i]);
-        if (stat(path, &st) == 0 && S_ISDIR(st.st_mode)) return;
-    }
-    snprintf(path, sizeof(path), "%s", plat_card());
+    snprintf(path, sizeof(path), "%s/roms/atarist", plat_card());
+    if (stat(path, &st) == 0 && S_ISDIR(st.st_mode)) return;
+    snprintf(path, sizeof(path), "%s/" APP_FOLDER, plat_card());
+    if (!disks_any(path)) host.menu.no_files = "Your disks go in the folder " APP_FOLDER " on the SD card: .st .msa .stx .zip";
 }
 
 void app_run(bool card) {

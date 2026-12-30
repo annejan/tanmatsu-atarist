@@ -46,6 +46,9 @@ typedef struct {
     gamemenu_did_t (*options)(int* row);
 
     bool      running;  // the machine is on
+    // The list has nothing to choose yet: the start shows the menu first, with
+    // this line, "Your disks go in ...". NULL: the list comes first.
+    const char* no_files;
     drives_t* drives;
     char*     path;  // the game's file, or where the list begins; the chosen file comes back in it
     size_t    path_size;

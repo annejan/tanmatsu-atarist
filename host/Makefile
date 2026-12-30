@@ -5,6 +5,7 @@
 #   make -j2                 build/atarist-host and build/test_disks
 #   make test                the tests of the zip reader, the disks, the badge's picture code,
 #                          the STE's picture registers, the sound's pace and the keyboard
+#   make emutos              the first start: an empty card and EmuTOS (tools/get-emutos.sh gets it)
 #   make run CARD=<folder> SCRIPT=scripts/x.txt SHOTS=<folder>
 # The BSP's and hid-host's headers come from a badge build's
 # managed_components (run "make build DEVICE=tanmatsu" once), or MANAGED=.
@@ -110,6 +111,17 @@ test: $(BUILD)/test_disks $(BUILD)/test_badge $(BUILD)/test_soundpace $(BUILD)/t
 	$(BUILD)/test_badge
 	python3 -I $(FRAME)/test_disks.py $(BUILD)/test_disks
 
+# The first start with an empty card and the free TOS of tools/get-emutos.sh
+EMUTOS  ?= $(ROOT)/dist/emutos
+emutos: $(BUILD)/atarist-host
+	for s in keys pad mouse; do \
+	    c=$(BUILD)/emutos/$$s; rm -rf $$c; \
+	    mkdir -p $$c/card/apps/com.annejan.atarist $$c/shots && \
+	    cp $(EMUTOS)/*.img $(EMUTOS)/*.txt $$c/card/apps/com.annejan.atarist && \
+	    $(BUILD)/atarist-host $$c/card scripts/emutos-$$s.txt $$c/shots > $$c/log.txt && \
+	    grep -q "the player left" $$c/log.txt && echo "emutos, $$s: ok" || exit 1; \
+	done
+
 run: $(BUILD)/atarist-host
 	$(BUILD)/atarist-host $(CARD) $(SCRIPT) $(SHOTS)
 
@@ -117,4 +129,4 @@ clean:
 	rm -rf $(BUILD)
 
 -include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
-.PHONY: all test run clean
+.PHONY: all test emutos run clean

@@ -1,0 +1,23 @@
+# An empty card and EmuTOS, with the keys alone: the menu comes first, the desktop
+# of EmuTOS starts, Options, Leave. The last line fails the run when the app is
+# still there. "make emutos" in host/ runs it.
+0 pad -
+300 shot 0
++100 key enter
++6000 screen 320
++0 shot 1
++0 power
++300 shot 2
++200 key down
++200 key down
++200 key down
++200 key enter
++300 shot 3
++200 key esc
++200 key up
++200 key up
++200 key up
++200 key up
++300 shot 4
++200 key enter
++2000 screen 1

@@ -1,96 +1,81 @@
-Atari ST for Tanmatsu
-=====================
+Atari ST for the Tanmatsu
+=========================
 
-The machine is esp32ste (https://github.com/rlucencic/esp32ste) with parts of
-esp32emu (https://github.com/rlucencic/esp32emu), and its 68000 is Musashi by
-Karl Stenerud. All are under the MIT licence, and so is the Tanmatsu port
-(main/, host/). Each is used as it is, as a git submodule in external/.
+An Atari 520 ST, 1040 ST and 1040 STE. The app is under the MIT licence, with
+parts under other licences that go together with it. EmuTOS, a program for the
+emulated machine, comes beside the app as files of its own, under the GPL.
+LICENSES/ has every licence text; REUSE.toml and the SPDX header of each file
+say which file is under which.
 
-Copyright (c) 2026 Robert Lucencic (esp32ste, esp32emu)
-Copyright (c) 1998-2002 Karl Stenerud (Musashi)
-Copyright (c) 2026 Anne Jan Brouwer (the Tanmatsu port, the port kit)
+1. The machine is esp32ste (external/esp32ste, a git submodule,
+   https://github.com/rlucencic/esp32ste) with parts of esp32emu
+   (external/esp32emu, https://github.com/rlucencic/esp32emu): copyright (c)
+   2026 Robert Lucencic, MIT. The build changes copies of six of its files;
+   the changes are in patches/, under the same licence.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+2. The 68000 is Musashi (in esp32emu), copyright (c) 1998-2002 Karl Stenerud,
+   MIT. Its folder also holds SoftFloat 2b, for the FPU of a 68040. No ST has
+   one: it is not linked into this app.
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+3. tanmatsu-port-kit (port-kit, a git submodule,
+   https://github.com/annejan/tanmatsu-port-kit) is copyright (c) 2026
+   Anne Jan Brouwer. Its USB input part (tpk_badge_hid) is also copyright
+   (c) 2024-2025 chegewara, 2025 Badge.Team and 2022-2025 Espressif Systems
+   (Shanghai) CO LTD. The SPDX header of each of its files gives the licence:
+   MIT, BSD-2-Clause, or Unlicense OR CC0-1.0. The letters of its menu are
+   those of the font Saira Regular, copyright 2020 The Saira Project Authors
+   (https://github.com/Omnibus-Type/Saira), under the SIL Open Font License
+   1.1. They come by way of pax-gfx (MIT, copyright 2021-2023 Julian
+   Scheffers). The sign of the F1 key in the menu is the Tanmatsu launcher's
+   (MIT, copyright 2025 Nicolai Electronics).
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+   The port around these parts (main, frame, host, tools, the icons) is
+   copyright (c) 2026 Anne Jan Brouwer, MIT. Some build files are CC0-1.0 and
+   also copyright (c) 2024 Nicolai Electronics. The small font in
+   frame/font8x8.h is in the public domain.
 
-Smaller parts have other licences that go together with this one: the port kit
-and the board support (MIT, BSD-2-Clause, CC0-1.0, Unlicense), ESP-IDF
-(Apache-2.0), the messages' font in frame/font8x8.h (public domain). Each file
-says which, or REUSE.toml does.
+4. The app's binary also has these libraries in it. They are not in this
+   repository: the build gets them from ESP-IDF and from the component
+   registry (dependencies.lock has the versions).
+   - ESP-IDF v6.0.2 and the Espressif components for USB and the display
+     panel: copyright (c) Espressif Systems (Shanghai) CO LTD, under the
+     Apache License, version 2.0. ESP-IDF has parts by others, under their
+     own licences: see "Copyrights and Licenses" in its documentation.
+   - badge-bsp: copyright (c) 2025 Nicolai Electronics and (c) 2024
+     Orange-Murker, MIT.
+   - es8156, mipi_dsi_abstraction and tanmatsu_coprocessor: copyright (c)
+     2025 Nicolai Electronics, MIT.
+   - hid-host: copyright (c) 2026 Anne Jan Brouwer, MIT.
+   - bmi270: copyright (c) 2025 Nicolai Electronics and (c) 2023 Bosch
+     Sensortec GmbH, BSD 3-Clause.
 
-The folder of Musashi in external/ also holds SoftFloat 2b, for the FPU of a
-68040. No ST has one: it is not linked into this app.
+5. EmuTOS 1.4 (https://emutos.sourceforge.io) by the EmuTOS development team:
+   etos192us.img and etos256us.img, the project's own files, unchanged. It is
+   a free replacement of the ST's system software. It is under the GNU General
+   Public License, version 2 or later (EMUTOS-LICENSE.txt and
+   LICENSES/GPL-2.0-or-later.txt). It is not part of the app's binary: the
+   emulated ST reads it as it reads any other TOS, and the app works without
+   it. Its complete source is emutos-src-1.4.tar.gz, in the same place as the
+   images: the release on GitHub and the app's folder in the app repository.
 
-The letters of the menu are those of the font Saira Regular, Copyright 2020
-The Saira Project Authors (https://github.com/Omnibus-Type/Saira), under the
-SIL Open Font License 1.1: its text is at the end. They come by way of
-pax-gfx (MIT, Copyright 2021-2023 Julian Scheffers). The sign of the F1 key
-in the menu is the Tanmatsu launcher's (MIT, Copyright 2025 Nicolai
-Electronics).
+No TOS of Atari and no game is part of this app. They are under copyright: use
+those that you own. Atari and ST are names of their owners. This app is not
+made, endorsed or supported by them.
 
-No TOS and no game is part of this app. They are under copyright: use those
-that you own. Atari and ST are names of their owners; this app is not theirs.
+The MIT licence, for the parts named above
+------------------------------------------
 
-The licence of the font Saira
------------------------------
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+following conditions:
 
-Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira)
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
 
-SIL OPEN FONT LICENSE
-
-Version 1.1 - 26 February 2007
-
-PREAMBLE
-
-The goals of the Open Font License (OFL) are to stimulate worldwide development of collaborative font projects, to support the font creation efforts of academic and linguistic communities, and to provide a free and open framework in which fonts may be shared and improved in partnership with others.
-
-The OFL allows the licensed fonts to be used, studied, modified and redistributed freely as long as they are not sold by themselves. The fonts, including any derivative works, can be bundled, embedded, redistributed and/or sold with any software provided that any reserved names are not used by derivative works. The fonts and derivatives, however, cannot be released under any other type of license. The requirement for fonts to remain under this license does not apply to any document created using the fonts or their derivatives.
-
-DEFINITIONS
-
-"Font Software" refers to the set of files released by the Copyright Holder(s) under this license and clearly marked as such. This may include source files, build scripts and documentation.
-
-"Reserved Font Name" refers to any names specified as such after the copyright statement(s).
-
-"Original Version" refers to the collection of Font Software components as distributed by the Copyright Holder(s).
-
-"Modified Version" refers to any derivative made by adding to, deleting, or substituting — in part or in whole — any of the components of the Original Version, by changing formats or by porting the Font Software to a new environment.
-
-"Author" refers to any designer, engineer, programmer, technical writer or other person who contributed to the Font Software.
-
-PERMISSION & CONDITIONS
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software, to use, study, copy, merge, embed, modify, redistribute, and sell modified and unmodified copies of the Font Software, subject to the following conditions:
-
-1) Neither the Font Software nor any of its individual components, in Original or Modified Versions, may be sold by itself.
-
-2) Original or Modified Versions of the Font Software may be bundled, redistributed and/or sold with any software, provided that each copy contains the above copyright notice and this license. These can be included either as stand-alone text files, human-readable headers or in the appropriate machine-readable metadata fields within text or binary files as long as those fields can be easily viewed by the user.
-
-3) No Modified Version of the Font Software may use the Reserved Font Name(s) unless explicit written permission is granted by the corresponding Copyright Holder. This restriction only applies to the primary font name as presented to the users.
-
-4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font Software shall not be used to promote, endorse or advertise any Modified Version, except to acknowledge the contribution(s) of the Copyright Holder(s) and the Author(s) or with their explicit written permission.
-
-5) The Font Software, modified or unmodified, in part or in whole, must be distributed entirely under this license, and must not be distributed under any other license. The requirement for fonts to remain under this license does not apply to any document created using the Font Software.
-
-TERMINATION
-
-This license becomes null and void if any of the above conditions are not met.
-
-DISCLAIMER
-
-THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.

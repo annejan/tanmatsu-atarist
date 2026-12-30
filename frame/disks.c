@@ -37,6 +37,21 @@ static bool is_image(const char* name) {
     return false;
 }
 
+bool disks_any(const char* folder) {
+    DIR* dir = opendir(folder);
+    if (dir == NULL) return false;
+    bool                 any = false;
+    const struct dirent* e;
+    while (!any && (e = readdir(dir)) != NULL) {
+        const char* name = e->d_name;
+        if (name[0] == '.') continue;
+        any = is_image(name) || has_ending(name, "zip") ||
+              (e->d_type == DT_DIR && strcasecmp(name, "games") != 0 && strcasecmp(name, "work") != 0);
+    }
+    closedir(dir);
+    return any;
+}
+
 // Finds "Disk 2" in a name: where the word begins, where the number ends, and
 // the number (a letter counts from A). False: there is none.
 static bool find_number(const char* name, size_t* from, size_t* to, int* number) {
