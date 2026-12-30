@@ -37,3 +37,10 @@ void IRAM_ATTR __attribute__((noreturn)) frame_call_start_cpu0(void) {
     call_start_cpu0();
     __builtin_unreachable();
 }
+
+// tools/check-page-tail.py: an app whose code or constants end just past a
+// 64 KB page does not start. The Makefile's PAD makes both that many bytes longer.
+#if defined(APP_PAD) && APP_PAD > 0
+__asm__(".section .text.app_pad,\"ax\"\n.global app_pad\napp_pad: .space " APP_PAD_TEXT
+        "\n.section .rodata.app_pad,\"a\"\n.global app_pad_data\napp_pad_data: .space " APP_PAD_TEXT "\n.previous");
+#endif

@@ -61,6 +61,10 @@ if(APP_TEST OR APP_RELEASE)
 	target_compile_definitions(${crashlog} PRIVATE LOG_LOCAL_LEVEL=ESP_LOG_WARN)
 endif()
 
+if(APP_PAD GREATER 0)
+	target_compile_definitions(${COMPONENT_LIB} PRIVATE APP_PAD=${APP_PAD} APP_PAD_TEXT="${APP_PAD}")
+	target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,app_pad" "-Wl,-u,app_pad_data")
+endif()
 target_link_libraries(${COMPONENT_LIB} INTERFACE
 	# entry.c runs before ESP-IDF's own start-up code.
 	"-Wl,-e,frame_call_start_cpu0" "-Wl,-u,frame_call_start_cpu0"

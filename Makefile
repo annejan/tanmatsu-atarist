@@ -29,6 +29,8 @@ APP_DIR ?= /int/apps/$(APP_SLUG)
 RELEASE ?= 0
 ifeq ($(RELEASE), 1)
 VARIANT := -release
+# (frame/entry.c: when tools/check-page-tail.py refuses the build)
+PAD ?= 256
 VARIANT_SDKCONFIG := ;sdkconfigs/release
 endif
 # TEST=1: the size of a release with this port's own log, the profiler and the
@@ -38,6 +40,7 @@ ifeq ($(TEST), 1)
 VARIANT := -test
 VARIANT_SDKCONFIG := ;sdkconfigs/release;sdkconfigs/test
 endif
+PAD ?= 0
 IDF_VERSION ?= v6.0.2
 BUILD ?= build/$(DEVICE)$(VARIANT)
 SDKCONFIG_DEFAULTS ?= sdkconfigs/general;sdkconfigs/$(DEVICE)$(VARIANT_SDKCONFIG)
@@ -59,7 +62,7 @@ else
 $(error "This port runs on the Tanmatsu only: DEVICE=tanmatsu")
 endif
 
-IDF_PARAMS := -B $(BUILD) -DAPP_RELEASE=$(RELEASE) -DAPP_TEST=$(TEST) -DDEVICE=$(DEVICE) -DSDKCONFIG_DEFAULTS="$(SDKCONFIG_DEFAULTS)" -DSDKCONFIG=$(SDKCONFIG) -DIDF_TARGET=$(IDF_TARGET)
+IDF_PARAMS := -B $(BUILD) -DAPP_RELEASE=$(RELEASE) -DAPP_TEST=$(TEST) -DAPP_PAD=$(PAD) -DDEVICE=$(DEVICE) -DSDKCONFIG_DEFAULTS="$(SDKCONFIG_DEFAULTS)" -DSDKCONFIG=$(SDKCONFIG) -DIDF_TARGET=$(IDF_TARGET)
 
 export IDF_PATH
 export IDF_TOOLS_PATH
