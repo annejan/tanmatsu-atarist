@@ -44,7 +44,8 @@ static QueueHandle_t input_queue;
 
 // ---- The picture ------------------------------------------------------------------
 
-static uint16_t* pictures[3];
+static uint16_t*       pictures[3];
+static const uint16_t* offered[3];  // where the part of it began that the panel was given
 static uint16_t* pages[2];
 
 bool badge_screen(void) {
@@ -58,23 +59,18 @@ bool badge_screen(void) {
     return true;
 }
 
-// The panel may hold the part of a picture that begins further on
-static bool busy(const uint16_t* picture) {
-    for (int i = 0; i < 32; i++) {
-        if (tpk_display_picture_busy(picture + i)) return true;
-    }
-    return false;
-}
-
 uint16_t* plat_picture(void) {
     for (;; vTaskDelay(1)) {
         for (int i = 0; i < 3; i++) {
-            if (!busy(pictures[i])) return pictures[i];
+            if (!tpk_display_picture_busy(offered[i])) return pictures[i];
         }
     }
 }
 
 void plat_show(const uint16_t* from, int w, int h, float aspect, float max_scale) {
+    for (int i = 0; i < 3; i++) {
+        if (from >= pictures[i] && from < pictures[i] + PLAT_PIC_W * PLAT_PIC_H) offered[i] = from;
+    }
     tpk_display_set_pixel_aspect(aspect);
     tpk_display_set_max_scale(max_scale);
     tpk_display_present_async_sized(from, (size_t)w, (size_t)h, PLAT_PIC_W);

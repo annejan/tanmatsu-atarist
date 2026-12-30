@@ -16,6 +16,8 @@ idf_component_register(
 		"stmenu.c"
 		"../frame/zip.c"
 		"../frame/script.c"
+		"../frame/settingsfile.c"
+		"../frame/toast.c"
 	PRIV_REQUIRES
 		esp_app_format
 		esp_timer

@@ -20,7 +20,8 @@ const char* plat_app_folder(int index);
 
 // A picture to draw the machine's screen into, that the panel does not hold now
 uint16_t* plat_picture(void);
-// Puts the top left w x h pixels of `from` on the panel, scaled. aspect: a
+// Puts w x h pixels from `from` on (anywhere in such a picture) on the panel,
+// scaled. aspect: a
 // pixel's height over its width. max_scale: 0, or the largest factor.
 void      plat_show(const uint16_t* from, int w, int h, float aspect, float max_scale);
 

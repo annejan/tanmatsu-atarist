@@ -12,12 +12,12 @@
 
 #include "control.h"
 #include "disks.h"
-#include "font8x8.h"
 #include "machine.h"
 #include "plat.h"
 #include "settings.h"
 #include "st.h"
 #include "stmenu.h"
+#include "toast.h"
 #include "tpk_menu.h"
 #include "tpk_menu_port.h"
 
@@ -33,16 +33,6 @@ static int             tos_count;
 static char            path[SETTINGS_PATH_LEN];
 static app_status_t    status = {.machine = "none", .arrows = "joystick", .drive = {-1, -1}};
 static stmenu_host_t   menu;
-
-static struct {
-    char     text[48];
-    uint32_t until;  // tpk_menu_port_ms()
-} toast;
-
-static void say(const char* text) {
-    snprintf(toast.text, sizeof(toast.text), "%s", text);
-    toast.until = tpk_menu_port_ms() + 2000;
-}
 
 // ---- Settings -------------------------------------------------------------------
 
@@ -107,52 +97,32 @@ static const char* insert_file(const char* file) {
     put(1, -1);
     set = next;
     why = put(0, set.first);
-    if (why == NULL) say("The disk is in drive A");
+    if (why == NULL) toast_say("The disk is in drive A");
     return why;
 }
 
 static void next_disk(void) {
     if (set.count < 2) {
-        say("There is only one disk");
+        toast_say("There is only one disk");
         return;
     }
     const char* why = insert(0, menu.drive[0] < 0 ? 0 : (menu.drive[0] + 1) % set.count);
     if (why != NULL) {
-        say(why);
+        toast_say(why);
         return;
     }
     char text[40];
     snprintf(text, sizeof(text), "Disk %d of %d in drive A", menu.drive[0] + 1, set.count);
-    say(text);
+    toast_say(text);
 }
 
 // ---- The picture ------------------------------------------------------------------
 
-// A line of text over the top of the ST's picture. A character is 8 lines
-// high there; its pixels are as wide as they must be to look square.
-static void draw_toast(uint16_t* pic, int w, int h) {
-    const int across = w >= 640 ? 2 : 1, down = h >= 400 ? 2 : 1;
-    const int n = (int)strlen(toast.text), box_w = (n + 2) * 8 * across, x0 = (w - box_w) / 2;
-    if (x0 < 0) return;
-    for (int y = 0; y < 12 * down; y++) {
-        uint16_t* line = pic + (4 * down + y) * PLAT_PIC_W + x0;
-        const int row  = y / down - 2;
-        for (int x = 0; x < box_w; x++) {
-            const int at = x / across - 8;
-            bool      on = false;
-            if (at >= 0 && at < n * 8 && row >= 0 && row < 8) {
-                const unsigned char ch = (unsigned char)toast.text[at / 8];
-                on                     = ch >= 0x20 && ch < 0x7F && (font8x8[ch - 0x20][row] >> (at % 8) & 1);
-            }
-            line[x] = on ? 0xFFFF : 0x0A73;
-        }
-    }
-}
-
 static void show(const st_screen_mode_t* mode) {
     uint16_t* pic = plat_picture();
     st_render_rgb565(pic, PLAT_PIC_W);
-    if (toast.text[0] != '\0') draw_toast(pic, mode->width, mode->height);
+    // (its pixels are as wide as they must be to look square)
+    toast_draw(pic, PLAT_PIC_W, mode->width, mode->width >= 640 ? 2 : 1, mode->height >= 400 ? 2 : 1);
     // Medium resolution with its borders is wider than the panel: its outer
     // columns are border and nothing else
     int w = mode->width;
@@ -203,7 +173,7 @@ static int arrows_now(void) {
 static void other_arrows(void) {
     own.arrows = arrows_now() == ARROWS_MOUSE ? ARROWS_JOYSTICK : ARROWS_MOUSE;
     own_dirty  = true;
-    say(own.arrows == ARROWS_MOUSE ? "Arrow keys: mouse" : "Arrow keys: joystick");
+    toast_say(own.arrows == ARROWS_MOUSE ? "Arrow keys: mouse" : "Arrow keys: joystick");
 }
 
 static uint32_t read_input(void) {
@@ -266,7 +236,7 @@ static stmenu_did_t run(void) {
             changed(false);
             char text[24];
             snprintf(text, sizeof(text), "Volume %d", all.volume);
-            say(text);
+            toast_say(text);
         }
         if (key_frames > 0 && --key_frames == 0) st_key(menu.key, false);
 
@@ -284,10 +254,7 @@ static stmenu_did_t run(void) {
         st_screen_mode_t mode;
         st_get_screen_mode(&mode);
         hz = mode.hz > 0 ? mode.hz : 50;
-        if (toast.text[0] != '\0') {
-            draw = true;
-            if ((int32_t)(tpk_menu_port_ms() - toast.until) >= 0) toast.text[0] = '\0';
-        }
+        if (toast_changes()) draw = true;
         const uint32_t now   = st_screen_signature();
         const bool     other = mode.width != status.w || mode.height != status.h;
         bool           drawn = false;

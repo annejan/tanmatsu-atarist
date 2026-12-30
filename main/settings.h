@@ -22,16 +22,16 @@ typedef struct {
 // One game's own choices
 typedef struct {
     int  machine;  // MACHINE_* (machine.h)
-    bool mono;     // the high resolution monitor
+    int  mono;     // the high resolution monitor
     int  arrows;   // ARROWS_*
-    bool drive_b;  // the second disk goes into drive B by itself
+    int  drive_b;  // the second disk goes into drive B by itself
 } game_settings_t;
 
 // Defaults for what the file does not say
 void settings_load(settings_t* s, const char* path);
-bool settings_save(const settings_t* s, const char* path);
+bool settings_save(settings_t* s, const char* path);
 void game_settings_load(game_settings_t* g, const char* path);
-bool game_settings_save(const game_settings_t* g, const char* path);
+bool game_settings_save(game_settings_t* g, const char* path);
 
 const char* settings_picture_name(int picture);
 const char* settings_arrows_name(int arrows);
