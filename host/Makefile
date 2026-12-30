@@ -29,7 +29,7 @@ CFLAGS  := -O2 -g -MMD -ffunction-sections -fdata-sections $(SAN)
 WARN    := -Wall -Wextra -Werror
 
 APP     := app.c control.c machine.c settings.c stmenu.c
-FRM     := disks.c padmouse.c safefile.c script.c settingsfile.c toast.c zip.c host.c
+FRM     := disks.c drives.c gamemenu.c padmouse.c safefile.c script.c settingsfile.c toast.c zip.c host.c
 MENU    := tpk_menu.c tpk_menu_draw.c tpk_menu_font.c
 ENG     := $(filter-out tt%.c falcon%.c,$(notdir $(wildcard $(ST)/*.c)))
 OBJ     := $(APP:%.c=$(BUILD)/app/%.o) $(FRM:%.c=$(BUILD)/frame/%.o) $(MENU:%.c=$(BUILD)/menu/%.o) $(ENG:%.c=$(BUILD)/st/%.o) \

@@ -157,6 +157,12 @@ const char* disks_find(disk_set_t* set, const char* path) {
     return NULL;
 }
 
+void disks_only(disk_set_t* set, int index) {
+    if (index != 0) set->disk[0] = set->disk[index];
+    set->count   = 1;
+    set->first   = 0;
+}
+
 // ---- The copy -----------------------------------------------------------------
 
 uint8_t* disks_unpack_msa(const uint8_t* in, size_t size, size_t* out_size) {
@@ -266,6 +272,7 @@ const char* disks_copy(const disk_set_t* set, int index, const char* folder, cha
     size_t   n    = d->entry.size;
     uint8_t* data = d->zipped ? zip_read(d->file, &d->entry) : read_file(d->file, &n);
     if (data == NULL) return d->zipped ? "This disk in the zip is damaged" : "The disk cannot be read";
+#ifdef DISKS_MSA
     if (n > 2 && data[0] == 0x0E && data[1] == 0x0F) {  // by what it is, not by its name
         size_t   sectors = 0;
         uint8_t* raw     = disks_unpack_msa(data, n, &sectors);
@@ -274,6 +281,7 @@ const char* disks_copy(const disk_set_t* set, int index, const char* folder, cha
         data = raw;
         n    = sectors;
     }
+#endif
     char part[DISKS_PATH_LEN + 8];
     snprintf(part, sizeof(part), "%s.new", path);
     FILE* f  = fopen(part, "wb");

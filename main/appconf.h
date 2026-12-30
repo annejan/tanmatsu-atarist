@@ -18,5 +18,6 @@
 
 // The files that the player can choose (disks.h)
 #define DISKS_ENDINGS     "st msa stx"
+#define DISKS_MSA         1  // unpack them
 #define DISKS_NOT_ONE     "This is not an Atari ST disk"
 #define DISKS_NONE_IN_ZIP "There is no .st, .msa or .stx disk in this zip"

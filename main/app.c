@@ -27,12 +27,13 @@ static settings_t      all;
 static game_settings_t own;
 static bool            all_dirty, own_dirty;
 static char            all_path[180], own_path[180], work_folder[180];
-static disk_set_t      set;
 static tos_t           tos[TOS_MAX];
 static int             tos_count;
 static char            path[SETTINGS_PATH_LEN];
 static app_status_t    status = {.machine = "none", .arrows = "joystick", .drive = {-1, -1}};
-static stmenu_host_t   menu;
+static stmenu_host_t   host;
+
+#define SET host.drives.set
 
 // ---- Settings -------------------------------------------------------------------
 
@@ -43,7 +44,7 @@ static void save_settings(void) {
 
 static void load_own(void) {
     save_settings();
-    const uint32_t id = zip_crc32(0, (const uint8_t*)set.title, strlen(set.title));
+    const uint32_t id = zip_crc32(0, (const uint8_t*)SET.title, strlen(SET.title));
     snprintf(own_path, sizeof(own_path), "%s/" APP_FOLDER "/games/%08lx.txt", plat_card(), (unsigned long)id);
     game_settings_load(&own, own_path);
 }
@@ -59,61 +60,12 @@ static void changed(bool own_one) {
 
 // ---- Disks ----------------------------------------------------------------------
 
-static const char* put(int drive, int index) {
-    if (index < 0) {
+static const char* load(int drive, const char* file) {
+    if (file == NULL) {
         st_floppy_eject(drive);
-        menu.drive[drive] = -1;
         return NULL;
     }
-    char        copy[DISKS_PATH_LEN];
-    const char* why = disks_copy(&set, index, work_folder, copy, sizeof(copy));
-    if (why == NULL && !st_floppy_insert(drive, copy)) why = "The ST cannot read this disk";
-    if (why != NULL) {
-        plat_log("Disk %d (%s): %s", index + 1, set.disk[index].name, why);
-        return why;
-    }
-    menu.drive[drive] = index;
-    return NULL;
-}
-
-static const char* insert(int drive, int index) {
-    const int other = 1 - drive, was = menu.drive[drive];
-    if (index >= 0 && menu.drive[other] == index) {
-        // One disk is never in two drives: they change places
-        st_floppy_eject(other);
-        menu.drive[other] = -1;
-        const char* why   = put(drive, index);
-        put(other, was);
-        return why;
-    }
-    return put(drive, index);
-}
-
-static const char* insert_file(const char* file) {
-    static disk_set_t next;
-    const char*       why = disks_find(&next, file);
-    if (why != NULL) return why;
-    if (strcmp(next.title, set.title) == 0 && next.count == set.count) return insert(0, next.first);
-    put(1, -1);
-    set = next;
-    why = put(0, set.first);
-    if (why == NULL) toast_say("The disk is in drive A");
-    return why;
-}
-
-static void next_disk(void) {
-    if (set.count < 2) {
-        toast_say("There is only one disk");
-        return;
-    }
-    const char* why = insert(0, menu.drive[0] < 0 ? 0 : (menu.drive[0] + 1) % set.count);
-    if (why != NULL) {
-        toast_say(why);
-        return;
-    }
-    char text[40];
-    snprintf(text, sizeof(text), "Disk %d of %d in drive A", menu.drive[0] + 1, set.count);
-    toast_say(text);
+    return st_floppy_insert(drive, file) ? NULL : "The ST cannot read this disk";
 }
 
 // ---- The picture ------------------------------------------------------------------
@@ -196,7 +148,7 @@ static void drop_input(void) {
 }
 
 // Runs until the player asks for something that needs the ST off
-static stmenu_did_t run(void) {
+static gamemenu_did_t run(void) {
     uint32_t seen = 0;       // st_screen_signature() of the picture on the panel
     bool     draw = true;    // whatever the signature says
     int      late = 0;       // frames not drawn in a row
@@ -212,12 +164,12 @@ static stmenu_did_t run(void) {
             st_ikbd_joystick(1, 0);
             st_ikbd_mouse(0, 0, false, false);
             tpk_menu_device(commands & CMD_MENU_PAD ? TPK_PAD : TPK_KEYS);
-            const stmenu_did_t did = stmenu_run(&menu);
+            const gamemenu_did_t did = gamemenu_run(&host.menu);
             save_settings();
-            if (did != STMENU_BACK && did != STMENU_KEY) return did;
+            if (did != GAMEMENU_BACK && did != GAMEMENU_KEY) return did;
             drop_input();
-            if (did == STMENU_KEY) {
-                st_key(menu.key, true);
+            if (did == GAMEMENU_KEY) {
+                st_key(host.menu.key, true);
                 key_frames = 6;
             }
             plat_sound(true);
@@ -225,7 +177,7 @@ static stmenu_did_t run(void) {
         }
         if (commands & CMD_NEXT_DISK) {
             plat_sound(false);
-            next_disk();
+            drives_next(&host.drives);
             plat_sound(true);
         }
         if (commands & CMD_ARROWS) other_arrows();
@@ -238,7 +190,7 @@ static stmenu_did_t run(void) {
             snprintf(text, sizeof(text), "Volume %d", all.volume);
             toast_say(text);
         }
-        if (key_frames > 0 && --key_frames == 0) st_key(menu.key, false);
+        if (key_frames > 0 && --key_frames == 0) st_key(host.menu.key, false);
 
         const int arrows = arrows_now();
         status.arrows    = settings_arrows_name(arrows);
@@ -291,8 +243,8 @@ int app_sound_pending(void) {
 }
 
 void app_status(app_status_t* out) {
-    status.drive[0] = menu.drive[0];
-    status.drive[1] = menu.drive[1];
+    status.drive[0] = host.drives.in[0];
+    status.drive[1] = host.drives.in[1];
     *out            = status;
 }
 
@@ -313,27 +265,13 @@ static const char* take_game(void) {
     static disk_set_t next;
     const char*       why = disks_find(&next, path);
     if (why != NULL) return why;
-    set = next;
+    SET = next;
     load_own();
     if (strcmp(all.game, path) != 0) {
         snprintf(all.game, sizeof(all.game), "%s", path);  // the list begins here the next time
         all_dirty = true;
     }
     return NULL;
-}
-
-static void no_disks(void) {
-    put(0, -1);
-    put(1, -1);
-}
-
-// The disks of the set into the drives as they are at the start of a game
-static const char* put_disks(void) {
-    no_disks();
-    if (set.count == 0) return NULL;
-    const char* why = put(0, set.first);
-    if (why == NULL && own.drive_b && set.count > 1) put(1, (set.first + 1) % set.count);
-    return why;
 }
 
 static void first_path(void) {
@@ -382,52 +320,53 @@ void app_run(bool card) {
         stmenu_no_tos();
         return;
     }
-    menu = (stmenu_host_t){
-        .all         = &all,
-        .own         = &own,
-        .tos         = tos,
-        .tos_count   = tos_count,
-        .set         = &set,
-        .drive       = {-1, -1},
-        .path        = path,
-        .path_size   = sizeof(path),
-        .insert      = insert,
-        .insert_file = insert_file,
-        .changed     = changed,
+    host = (stmenu_host_t){
+        .menu      = {.path = path, .path_size = sizeof(path)},
+        .drives    = {.in     = {-1, -1},
+                      .name   = {"drive A", "drive B"},
+                      .types  = DISKS_TYPES,
+                      .folder = work_folder,
+                      .load   = load},
+        .all       = &all,
+        .own       = &own,
+        .tos       = tos,
+        .tos_count = tos_count,
+        .changed   = changed,
     };
+    stmenu_init(&host);
     first_path();
     load_own();
 
-    stmenu_did_t did = STMENU_BACK;  // (nothing runs yet)
+    gamemenu_did_t did = GAMEMENU_BACK;  // (nothing runs yet)
     for (;;) {
-        if (did == STMENU_BACK) {
-            menu.running = false;
-            did          = stmenu_start(&menu);
+        if (did == GAMEMENU_BACK) {
+            host.menu.running = false;
+            did          = gamemenu_start(&host.menu);
             save_settings();
         }
-        if (did == STMENU_LEAVE) break;
+        if (did == GAMEMENU_LEAVE) break;
         const char* why = NULL;
-        if (did == STMENU_OTHER) why = take_game();
-        if (did == STMENU_DESKTOP) {
-            memset(&set, 0, sizeof(set));
+        if (did == GAMEMENU_OTHER) why = take_game();
+        if (did == GAMEMENU_WITHOUT) {
+            memset(&SET, 0, sizeof(SET));
             load_own();
         }
-        if (did == STMENU_FORGET) {
-            no_disks();  // (the files are open)
-            disks_forget(&set, work_folder);
+        if (did == GAMEMENU_FORGET) {
+            drives_empty(&host.drives);  // (the files are open)
+            disks_forget(&SET, work_folder);
         }
-        if (why == NULL) why = put_disks();
+        if (why == NULL) why = drives_start(&host.drives, own.drive_b);
         if (why == NULL) why = start_machine();
         if (why != NULL) {
             const char* slash = strrchr(path, '/');
             stmenu_error(slash != NULL ? slash + 1 : path, "This does not start", why);
-            did = STMENU_BACK;
+            did = GAMEMENU_BACK;
             continue;
         }
         save_settings();
-        menu.running = true;
+        host.menu.running = true;
         did          = run();
     }
-    no_disks();
+    drives_empty(&host.drives);
     save_settings();
 }

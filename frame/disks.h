@@ -39,6 +39,10 @@ typedef struct {
 // not: a text that stays.
 const char* disks_find(disk_set_t* set, const char* path);
 
+// Only this one of the set, with the title as it is: for files that do not
+// belong together after all
+void disks_only(disk_set_t* set, int index);
+
 // The copy of disk `index` for the drive, in `folder`; made when it is not
 // there yet. NULL when it worked, else why not.
 const char* disks_copy(const disk_set_t* set, int index, const char* folder, char* path, size_t size);

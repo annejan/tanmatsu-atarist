@@ -9,6 +9,8 @@ idf_component_register(
 		"app.c"
 		"control.c"
 		"../frame/disks.c"
+		"../frame/drives.c"
+		"../frame/gamemenu.c"
 		"machine.c"
 		"../frame/padmouse.c"
 		"../frame/safefile.c"
