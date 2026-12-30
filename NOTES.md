@@ -137,9 +137,18 @@ starts and flies with `etos192us.img`.
   `AND GPL-2.0-or-later`.
 - **Which language:** the `uk` images are English and PAL, which fits the 50 Hz
   start; only `us` was tried.
-- **Open:** the size of the source archive (SourceForge refused the
-  question); whether the app repository's maintainers want it there; the
-  owner's word on shipping it.
+- **The source archive:** SourceForge refused the question (403); the project's
+  own GitHub repository `emutos/emutos` is an official source too. Its tag
+  `VERSION_1_4` (978e375, 2025-06-07) has all sources, `Makefile`,
+  `release.mk`, the tools and `doc/license.txt`: 1,251,432 bytes as a
+  `git archive` tar.gz. That is "complete corresponding source" with the
+  "scripts used to control compilation" of GPL-2 section 3, so the archive is
+  enough when it lies in the same place as the images. A link to GitHub alone
+  is weaker than the licence's words. Not proven: that the official images
+  were built from exactly this tag. The images carry no version number, and
+  they were not built again to compare.
+- **Open:** whether the app repository's maintainers want the archive there;
+  the owner's word on shipping EmuTOS.
 - The images are not in git. A script would fetch the official packages with
   these SHA-256 sums: `emutos-192k-1.4.zip`
   59abac06a2d29b0864c5a7cfb2af65f022c337aed34188e174a9a08cc737e4bc,
@@ -169,12 +178,49 @@ The worker that wrote this did not touch the badge. A test build plays
 `/sd/atarist/autorun.txt` once (the words are in `frame/script.h`), keeps
 pictures and `record.txt` in `/sd/atarist` and goes back to the launcher.
 
+## On the badge: 2026-12-30, the test build of 334e961
+
+The coordinator ran it three times (launcher v0.4.3, TOS 1.02 UK, a script
+with the keys alone, 97 to 103 s each).
+
+| What | Measured |
+|---|---|
+| Speed | 250 ST frames in 5 s: full speed at 50 Hz |
+| One ST frame with its picture, mean over 5 s | 8.4 to 11.4 ms; 12.5 ms in one stretch that drew 193 of 239 frames |
+| Longest single frame | 22.2 ms (a frame lasts 20) |
+| "ran dry" of the sound ring | 0, but 15 to 62 in the 5 s around a screenshot, 151 at the start |
+| Internal RAM free | 188,963 bytes (least 185,739) |
+| PSRAM free | 26.2 MB |
+| Stack left | main 29,800 bytes, sound 3,288 bytes |
+
+So the ST takes about half of core 0: no work on speed is needed.
+
+Seen to work: the start, the list of files, TOS and the desktop, the zip with
+its two disks, the pointer by the arrow keys, starting the game from the
+desktop, the game's main menu, Leave.
+
+**Not seen yet:** a flight, the gamepad, the menus' other pages, saving on a
+disk, black and white, medium resolution, sound by ear. The script lost its
+way for two reasons, and its lines "in the cockpit" in the log are only the
+script's own words:
+
+1. Two presses of the left space bar 200 ms apart did not open the disk.
+   Fn + left space bar did.
+2. The pointer went about 10 ST pixels too far after 1075 ms of the right
+   arrow key; 1030 ms hit the program's icon. In the game's menu 253 ms ended
+   just above "Fly Training Flight".
+
+A script has to move the pointer by ST frames, or to a place, and not by
+milliseconds. That is still to do. The owner plays by hand first.
+
 ## Builds
 
 | Build | Size | 64 KB pages of 128 in AppFS | State |
 |---|---|---|---|
 | release (`RELEASE=1`), 2026-12-30 | 1,461,136 bytes | 23 | 334e961, never on a badge |
-| test (`TEST=1`), 2026-12-30 | 1,475,376 bytes | 23 | 334e961, never on a badge |
+| test (`TEST=1`), 2026-12-30 | 1,475,376 bytes | 23 | 334e961, three runs on the badge |
+
+`frame/` was split off after these two builds; the badge has not run that.
 
 Both pass `tools/check-page-tail.py` and `tools/check-softfloat.sh`. Of the
 size, the 68000's instructions are 886 KB. Internal RAM: 123 KB of code (41 KB of it
@@ -191,8 +237,28 @@ discarded sections only (0 bytes placed).
 - Whether an ST program wants the mouse or the joystick can be read from what it told the keyboard processor, so the arrow keys can follow it. Source: main/machine.c machine_mouse_wanted(). Badge: no. Belongs: input.md.
 - A free ROM (EmuTOS, AltirraOS) can come as an `assets` file beside the app: no AppFS room, and its licence stays apart. Look in /sd/apps/<slug> and /int/apps/<slug>, after the player's own folder. Source: main/app.c find_tos(). Badge: no. Belongs: release.md.
 - Emulated floppies: write to a copy on the card, never to the player's file, and give the menu one row that throws the copies away. Source: frame/disks.c. Badge: no. Belongs: storage-memory.md.
+- A test script that moves an emulated pointer by holding a key for so many milliseconds hits its icon on the PC and misses on the badge (10 of 320 pixels after 1 s). Count the machine's frames, or move to a place. Source: host/scripts/tfh-keys.txt, NOTES.md "On the badge". Badge: yes. Belongs: playtest.md.
+- A script's line "in the cockpit" is its own word, not a proof: only the picture shows where the game is. Source: NOTES.md "On the badge". Badge: yes. Belongs: playtest.md.
+- A whole Atari ST at 8 MHz (Musashi, esp32ste) takes 8.4 to 12.5 ms of a 20 ms frame on the P4 at 360 MHz with 41 KB of it in internal RAM. Source: NOTES.md "On the badge". Badge: yes. Belongs: performance.md.
+- "Disks" is a word: a search for "disk" and a letter took "Two Disks (Disk 1 of 2)" for disk S. Source: frame/disks.c find_number(). Badge: no. Belongs: storage-memory.md.
 
-## The other Ataris: a plan, nothing started
+## For the port kit
+
+`frame/` is used by two apps now, and nothing in it is about one machine:
+
+- first `badge.c` with `plat.h`, `main.c`, `start.c`, `entry.c` (start marks,
+  crash report, card, picture, keys, sound that paces the machine) and
+  `host.c` (the same app on the PC);
+- `script.c`: one test player for both;
+- `zip.c`, `disks.c`, `drives.c`: games in zips, sets of disks, work copies;
+- `gamemenu.c`: the menu rows that every home computer has;
+- `safefile.c`, `settingsfile.c`, `toast.c`, `padmouse.c`.
+
+An app gives an `appconf.h` and the functions of `app.h`. Until the kit has
+it, tanmatsu-atari8 takes this repository as a submodule, so both have to be
+published together, or `frame/` has to move first.
+
+## The other Ataris: a plan
 
 | Machine | Engine | Licence, read in the source | Lines | ROM |
 |---|---|---|---|---|
