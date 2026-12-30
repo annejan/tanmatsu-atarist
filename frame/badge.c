@@ -67,13 +67,19 @@ uint16_t* plat_picture(void) {
     }
 }
 
+// line: pixels from one line of the picture to the next. A page of the menu has
+// lines of its own length, not the machine's.
+static void show(const uint16_t* from, int w, int h, int line, float aspect, float max_scale) {
+    tpk_display_set_pixel_aspect(aspect);
+    tpk_display_set_max_scale(max_scale);
+    tpk_display_present_async_sized(from, (size_t)w, (size_t)h, (size_t)line);
+}
+
 void plat_show(const uint16_t* from, int w, int h, float aspect, float max_scale) {
     for (int i = 0; i < 3; i++) {
         if (from >= pictures[i] && from < pictures[i] + PLAT_PIC_W * PLAT_PIC_H) offered[i] = from;
     }
-    tpk_display_set_pixel_aspect(aspect);
-    tpk_display_set_max_scale(max_scale);
-    tpk_display_present_async_sized(from, (size_t)w, (size_t)h, PLAT_PIC_W);
+    show(from, w, h, PLAT_PIC_W, aspect, max_scale);
 }
 
 uint16_t* plat_page(void) {
@@ -85,7 +91,7 @@ uint16_t* plat_page(void) {
 }
 
 void plat_page_show(const uint16_t* page) {
-    plat_show(page, TPK_MENU_W, TPK_MENU_H, 1.0f, 0);
+    show(page, TPK_MENU_W, TPK_MENU_H, TPK_MENU_W, 1.0f, 0);
 }
 
 // ---- The sound --------------------------------------------------------------------
