@@ -61,11 +61,8 @@ static const gamemenu_key_t st_keys[] = {
 // ---- Options --------------------------------------------------------------------
 
 static void change_volume(int step) {
-    int volume = h->all->volume + 5 * step;
-    if (volume < 0) volume = 0;
-    if (volume > 100) volume = 100;
-    h->all->volume = volume;
-    snprintf(volume_text, sizeof(volume_text), "%d", volume);
+    settings_volume_step(h->all, 5 * step);
+    snprintf(volume_text, sizeof(volume_text), "%d", h->all->volume);
     h->changed(false);
 }
 

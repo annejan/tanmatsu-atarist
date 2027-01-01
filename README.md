@@ -7,9 +7,9 @@ changes of ours (`patches/`), and the Musashi 68000 of [esp32emu](https://github
 
 | State | |
 |---|---|
-| Version | 0.1.0 |
+| Version | 0.1.1: 0.1.0 with a repair of a Stadia controller's triggers and the launcher's volume, not played by hand |
 | Speed on the badge | full speed: see "Speed" |
-| Played on the badge by hand | Their Finest Hour was started, and three demos were watched (FirST Love, Darwins Dilemma, SaboTagE), changing from one to the next in the menu, with test builds; then a build of this version: "works great"; 30 December 2026 |
+| Played on the badge by hand | Their Finest Hour was started, and three demos were watched (FirST Love, Darwins Dilemma, SaboTagE), changing from one to the next in the menu, with test builds; then a build of 0.1.0: "works great"; 30 December 2026 |
 | Run on the badge by a script | Their Finest Hour from its disks to a flight, FirST Love, SaboTagE, the menu, with test builds |
 | Run on a PC by scripts | 43 ST demos and 23 STE demos, Their Finest Hour by the keys alone and by a gamepad alone, the menu by the keys, by a gamepad and by a mouse |
 | Not tested | see "What is not tested" |

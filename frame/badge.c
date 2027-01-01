@@ -172,6 +172,10 @@ void plat_volume(int percent) {
     tpk_audio_set_volume(percent);
 }
 
+int plat_launcher_volume(void) {
+    return tpk_audio_launcher_volume();
+}
+
 bool plat_late(void) {
     return tpk_audio_ring_low();
 }

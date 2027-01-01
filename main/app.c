@@ -190,9 +190,7 @@ static gamemenu_did_t run(void) {
         }
         if (commands & CMD_ARROWS) other_arrows();
         if (commands & (CMD_VOL_UP | CMD_VOL_DOWN)) {
-            all.volume += commands & CMD_VOL_UP ? 5 : -5;
-            if (all.volume < 0) all.volume = 0;
-            if (all.volume > 100) all.volume = 100;
+            settings_volume_step(&all, commands & CMD_VOL_UP ? 5 : -5);
             changed(false);
             char text[24];
             snprintf(text, sizeof(text), "Volume %d", all.volume);
@@ -326,7 +324,7 @@ void app_run(bool card) {
     mkdir(work_folder, 0777);
     snprintf(folder, sizeof(folder), "%s/" APP_FOLDER "/games", plat_card());
     mkdir(folder, 0777);
-    settings_load(&all, all_path);
+    settings_load(&all, all_path, plat_launcher_volume());
     plat_volume(all.volume);
 
     find_tos();

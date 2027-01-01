@@ -150,6 +150,9 @@ void plat_sound(bool on) {
 void plat_volume(int percent) {
     (void)percent;
 }
+int plat_launcher_volume(void) {
+    return 100;
+}
 bool plat_late(void) {
     return false;
 }

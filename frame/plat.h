@@ -33,6 +33,8 @@ void      plat_page_show(const uint16_t* page);
 // the machine any more, until plat_sound(true).
 void plat_sound(bool on);
 void plat_volume(int percent);
+// What the player set in the launcher. Not from a task with its stack in PSRAM
+int  plat_launcher_volume(void);
 // After each of the machine's frames: waits until the next one is due
 void plat_frame(int hz, bool drawn);
 // The sound runs short of frames: better not draw this one

@@ -20,7 +20,7 @@ else
 APP_SLUG ?= test.atarist
 APP_TITLE ?= Atari ST test
 endif
-APP_REVISION ?= 1
+APP_REVISION ?= 2
 APP_DIR ?= /int/apps/$(APP_SLUG)
 
 # Build parameters

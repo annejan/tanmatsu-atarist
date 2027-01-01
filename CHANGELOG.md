@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.1
+
+- With a Stadia controller the two triggers had changed places as the buttons of
+  the mouse. Now the right trigger is the left button and the left trigger the
+  right one, as the shoulder buttons are. Other controllers did not have this
+  fault.
+- The app starts at the volume that you set in the launcher, for the speaker or
+  for headphones. 0.1.0 always started at 60. A volume that you set in the app
+  is kept, also the one from 0.1.0 if it is not 60.
+- tanmatsu-port-kit 0.4.3.
+
+Tested on a PC with the reports of a real Stadia controller, in the port kit's
+own test. Not played by hand.
+
 ## 0.1.0
 
 The first version.

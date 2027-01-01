@@ -11,7 +11,7 @@
 #define ALL_TABLE(s)                                                \
     {                                                               \
         SETTING_NUMBER("picture", &(s)->picture, 0, PICTURE_MODES - 1), \
-        SETTING_NUMBER("volume", &(s)->volume, 0, 100),             \
+        SETTING_NUMBER("own_volume", &(s)->own_volume, -1, 100),    \
         SETTING_TEXT("tos", (s)->tos),                              \
         SETTING_TEXT("game", (s)->game),                            \
     }
@@ -23,12 +23,30 @@
         SETTING_NUMBER("drive_b", &(g)->drive_b, 0, 1),            \
     }
 
-void settings_load(settings_t* s, const char* path) {
+// 0.1.0 started at this volume and wrote it with every other setting, as "volume"
+#define OLD_START_VOLUME 60
+
+void settings_load(settings_t* s, const char* path, int volume) {
     memset(s, 0, sizeof(*s));
     s->picture              = PICTURE_FILL;
-    s->volume               = 60;
+    s->own_volume           = -1;
     const setting_t table[] = ALL_TABLE(s);
     settingsfile_load(SETTINGS(table), path);
+    if (s->own_volume < 0) {
+        // Another number than the start's in the file of 0.1.0 is the player's choice
+        int             old    = OLD_START_VOLUME;
+        const setting_t from[] = {SETTING_NUMBER("volume", &old, 0, 100)};
+        settingsfile_load(SETTINGS(from), path);
+        if (old != OLD_START_VOLUME) s->own_volume = old;
+    }
+    s->volume = s->own_volume >= 0 ? s->own_volume : volume;
+}
+
+void settings_volume_step(settings_t* s, int step) {
+    s->volume += step;
+    if (s->volume < 0) s->volume = 0;
+    if (s->volume > 100) s->volume = 100;
+    s->own_volume = s->volume;
 }
 
 bool settings_save(settings_t* s, const char* path) {
